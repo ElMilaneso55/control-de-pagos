@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Control de pagos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Firebase (sincronización entre dispositivos) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --paper:#eef1ea; --surface:#fcfcf9; --surface2:#e4e8dd; --surface3:#dbe0d2;
+  --ink:#1e241d; --ink-soft:#4e5548; --line:#cfd6c4;
+  --brand:#0b6e6a; --brand-ink:#083f3d; --brand-soft:#dbe9e6; --brand-strong:#0a5c58;
+  --credit:#3f7a4e; --credit-soft:#dfe9dd; --credit-ink:#25462d;
+  --debit:#a4402f; --debit-soft:#f1ddd6; --debit-ink:#6e2318;
+  --outside-pay:#1565c0; --outside-soft:#e3f2fd; --outside-ink:#0d47a1;
+  --terrain:#af7d24; --terrain-soft:#f1e4c6; --terrain-ink:#6b4c11;
+  --radius:16px; --radius-lg:20px;
+  --shadow:0 10px 28px rgba(24,32,20,.09);
+  --shadow-sm:0 4px 12px rgba(24,32,20,.07);
+  --shadow-lg:0 20px 45px rgba(24,32,20,.14);
+  --font-display:'Fraunces',Georgia,serif;
+  --font-body:'Inter',system-ui,Arial,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --ease:cubic-bezier(.22,.9,.32,1.11);
+  --ease-soft:cubic-bezier(.4,0,.2,1);
+  --shadow-line: rgba(20,30,20,.12);
+  --on-brand:#ffffff;
+  --brand-solid:#0b6e6a;
+  --brand-solid2:#083f3d;
+}
+[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#14170f; --surface:#1b1f15; --surface2:#252a1d; --surface3:#2e3425;
+  --ink:#eef1e6; --ink-soft:#a9b19b; --line:#39402f;
+  --brand:#5cb0aa; --brand-ink:#bfe6e2; --brand-soft:#1e2e2b; --brand-strong:#6dc3bd;
+  --credit:#7fbf8d; --credit-soft:#213422; --credit-ink:#bfe3c6;
+  --debit:#e28571; --debit-soft:#39221d; --debit-ink:#f2c3b6;
+  --outside-pay:#64b5f6; --outside-soft:#12283a; --outside-ink:#90caf9;
+  --terrain:#e0b464; --terrain-soft:#392e17; --terrain-ink:#f1d79c;
+  --shadow:0 10px 28px rgba(0,0,0,.4); --shadow-sm:0 4px 12px rgba(0,0,0,.3); --shadow-lg:0 24px 50px rgba(0,0,0,.5);
+  --shadow-line: rgba(0,0,0,.5);
+  --on-brand:#062421;
+}
+*{box-sizing:border-box}
+html{scrollbar-color:var(--surface3) transparent}
+body{margin:0;position:relative;
+  background-image: radial-gradient(1200px 600px at 100% -10%, color-mix(in srgb, var(--brand) 7%, transparent), transparent),
+    radial-gradient(900px 500px at -10% 110%, color-mix(in srgb, var(--terrain) 6%, transparent), transparent);
+  background-color: var(--paper);
+  color:var(--ink);font-family:var(--font-body);-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.5;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+[data-theme="dark"] body::before{opacity:.35;mix-blend-mode:soft-light}
+::selection{background:var(--brand);color:var(--on-brand)}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:99px;border:3px solid var(--paper);background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--brand)}
+.app{width:min(1180px,calc(100% - 20px));margin:0 auto;padding:18px 0 70px}
+
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:48px;height:48px;border-radius:13px;background:linear-gradient(155deg,var(--brand-solid),var(--brand-solid2));display:grid;place-items:center;color:#fff;font-family:var(--font-display);font-weight:700;font-size:20px;box-shadow:var(--shadow-sm);flex:none;position:relative;overflow:hidden}
+.logo::after{content:'';position:absolute;inset:0;background:conic-gradient(from 0deg,rgba(255,255,255,.25),transparent 35%);animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+h1{margin:0;font-family:var(--font-display);font-weight:600;font-size:clamp(22px,4vw,30px);letter-spacing:.2px}
+.sub{margin:3px 0 0;color:var(--ink-soft);font-size:14px}
+.topbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.iconbtn,.btn{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 15px;font-family:var(--font-body);font-size:14px;font-weight:600;cursor:pointer;transition:transform .18s var(--ease-soft),box-shadow .18s var(--ease-soft),background .18s var(--ease-soft),border-color .18s var(--ease-soft);position:relative}
+.btn:hover,.iconbtn:hover{box-shadow:var(--shadow-sm);transform:translateY(-1px)}
+.btn:active,.iconbtn:active{transform:translateY(0) scale(.96)}
+.btn.primary{background:var(--brand);border-color:transparent;color:var(--on-brand);overflow:hidden}
+.btn.primary:hover{background:var(--brand-strong)}
+.btn.primary::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);
+  background-size:250% 100%;background-position:150% 0;
+  transition:background-position .6s var(--ease-soft);pointer-events:none;
+}
+.btn.primary:hover::after{background-position:-50% 0}
+.btn.ghost{background:transparent}
+.btn.danger-ghost{color:var(--debit);border-color:var(--debit-soft)}
+.save-badge{font-size:12px;color:var(--credit);font-weight:600;opacity:0;transform:translateY(-3px) scale(.96);transition:opacity .35s var(--ease),transform .35s var(--ease);display:flex;align-items:center;gap:4px}
+.save-badge.show{opacity:1;transform:translateY(0) scale(1)}
+
+.theme-switch{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 6px 0 15px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:14px;font-weight:600}
+.switch-track{width:34px;height:19px;border-radius:999px;background:var(--surface3);position:relative;transition:background .25s var(--ease-soft)}
+.switch-thumb{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--brand);transition:transform .3s var(--ease)}
+[data-theme="dark"] .switch-track{background:var(--brand-soft)}
+[data-theme="dark"] .switch-thumb{transform:translateX(15px)}
+
+.tabs{display:flex;gap:5px;margin:20px 0 0;overflow-x:auto;scrollbar-width:none;border-bottom:2px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tab-btn{flex:none;min-height:42px;padding:0 18px;border-radius:12px 12px 0 0;border:1px solid var(--line);border-bottom:none;background:var(--surface2);color:var(--ink-soft);font-family:var(--font-display);font-size:15px;font-weight:600;cursor:pointer;transform:translateY(2px);transition:transform .2s var(--ease),background .2s var(--ease-soft),color .2s var(--ease-soft)}
+.tab-btn:hover{color:var(--ink)}
+.tab-btn.active{background:var(--surface);color:var(--brand-ink);transform:translateY(0);box-shadow:0 -8px 16px var(--shadow-line)}
+[data-theme="dark"] .tab-btn.active{color:var(--brand)}
+
+.window{display:none;background:var(--surface);border:1px solid var(--line);border-radius:0 var(--radius-lg) var(--radius-lg) var(--radius-lg);box-shadow:var(--shadow);overflow:hidden}
+.window.active{display:block;animation:riseIn .4s var(--ease)}
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.wh{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+.wh h2{margin:0;font-family:var(--font-display);font-size:22px;font-weight:600}
+.helper{color:var(--ink-soft);font-size:13.5px}
+.wb{padding:20px}
+
+/* TARJETAS CON EFECTO DE AMBIENT GLOW Y SOMBRAS POTENCIADAS */
+.hero-card, .glow-card, .period {
+  position:relative;
+  border-radius:var(--radius-lg);
+  background:linear-gradient(155deg,var(--surface2),var(--surface));
+  border:1px solid var(--line);
+  box-shadow: 0 12px 30px -6px color-mix(in srgb, var(--brand) 16%, transparent), var(--shadow);
+  transition: transform .22s var(--ease), box-shadow .3s var(--ease), border-color .3s ease;
+  overflow:hidden;
+}
+
+.hero-card {
+  padding:24px;
+  display:flex;gap:22px;align-items:center;flex-wrap:wrap;
+  margin-bottom:14px;
+}
+
+.hero-card:hover, .glow-card:hover, .period:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  box-shadow: 0 20px 50px -10px color-mix(in srgb, var(--brand) 32%, transparent), var(--shadow-lg);
+}
+
+.hero-card.clickable { cursor: pointer; }
+
+/* ORBES DILATADOS CON RESPIRACIÓN RÁPIDA Y VISIBLE */
+.hero-card::before, .hero-card::after,
+.glow-card::before, .glow-card::after,
+.period::before, .period::after {
+  content:'';position:absolute;border-radius:50%;filter:blur(55px);pointer-events:none;
+  opacity:.9;animation:fastGlowPulse 5s ease-in-out infinite alternate;
+}
+
+.hero-card::before, .glow-card::before, .period::before {
+  width:360px;height:360px;
+  background:radial-gradient(circle, color-mix(in srgb,var(--brand) 65%, transparent) 0%, transparent 70%);
+  top:-130px;right:-70px;
+}
+
+.hero-card::after, .glow-card::after, .period::after {
+  width:320px;height:320px;
+  background:radial-gradient(circle, color-mix(in srgb,var(--terrain) 60%, transparent) 0%, transparent 70%);
+  bottom:-120px;left:-60px;animation-delay:-2.5s;
+}
+
+@keyframes fastGlowPulse {
+  0% { transform: translate(0, 0) scale(1); opacity: .75; }
+  50% { transform: translate(35px, -25px) scale(1.35); opacity: 1; }
+  100% { transform: translate(-25px, 20px) scale(0.85); opacity: .8; }
+}
+
+.hero-card > *, .glow-card > *, .period > * { position:relative; z-index:1; }
+
+.ring-wrap{position:relative;width:104px;height:104px;flex:none;cursor:pointer;}
+.ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--surface3);stroke-width:9}
+.ring-fg{fill:none;stroke:var(--brand);stroke-width:9;stroke-linecap:round;stroke-dasharray:326.7;stroke-dashoffset:326.7;transition:stroke-dashoffset 1s var(--ease), stroke .4s ease}
+.ring-label{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--font-mono);font-size:12.5px;font-weight:700;color:var(--ink-soft)}
+.hero-text{flex:1;min-width:220px}
+.label{font-size:13px;color:var(--ink-soft);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.hero-value{margin-top:4px;font-family:var(--font-mono);font-weight:700;font-size:clamp(1.8rem,1.2rem + 2.6vw,2.6rem);font-variant-numeric:tabular-nums}
+.hero-value.danger{color:var(--debit)}
+.hero-mini{margin-top:6px;color:var(--ink-soft);font-size:13.5px;max-width:46ch}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{position:relative;padding:16px 18px;border-radius:16px;background:var(--surface2);border:1px solid var(--line);transition:transform .2s var(--ease-soft),box-shadow .2s var(--ease-soft),border-color .2s var(--ease-soft);opacity:1;animation:cardIn .5s var(--ease) both;overflow:hidden}
+.card.clickable { cursor: pointer; }
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--brand),color-mix(in srgb,var(--brand) 30%, transparent));transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease)}
+.card:hover::before{transform:scaleX(1)}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm);border-color:color-mix(in srgb, var(--brand) 30%, var(--line))}
+.value{margin-top:6px;font-family:var(--font-mono);font-weight:700;font-size:clamp(1.3rem,1rem + 1.4vw,1.9rem);font-variant-numeric:tabular-nums}
+.value.warn{color:var(--terrain)}.value.danger{color:var(--debit)}
+.mini{margin-top:5px;color:var(--ink-soft);font-size:13px}
+.chiprow{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--surface3);color:var(--ink-soft)}
+.chip.done{background:var(--credit-soft);color:var(--credit-ink)}
+.chip.pending{background:var(--terrain-soft);color:var(--terrain-ink);position:relative}
+.chip.pending::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--terrain);display:inline-block;margin-right:5px;animation:chipPulse 1.8s ease-in-out infinite}
+@keyframes chipPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.3)}}
+
+.summary{display:grid;gap:9px;margin-top:14px}
+.summary-item{display:flex;justify-content:space-between;gap:16px;background:var(--surface2);border-radius:13px;padding:12px 16px;font-size:14.5px}
+.summary-item strong{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+.summary-item.clickable { cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; border:1px solid transparent; }
+.summary-item.clickable:hover { background: var(--surface3); transform: translateY(-2px); box-shadow: var(--shadow-sm); border-color:var(--line); }
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.segmented{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.segmented button{border:none;background:transparent;padding:7px 13px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--ink-soft);cursor:pointer;transition:background .18s var(--ease-soft),color .18s var(--ease-soft)}
+.segmented button.active{background:var(--brand);color:var(--on-brand)}
+
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:13px 15px;border-radius:15px;background:var(--surface2);border:1px solid var(--line);transition:background .3s var(--ease-soft),transform .18s var(--ease-soft),box-shadow .18s var(--ease-soft);opacity:1;animation:cardIn .4s var(--ease) both}
+.item:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.item input[type=checkbox]{width:20px;height:20px;accent-color:var(--brand);cursor:pointer}
+.item input[type=checkbox]:disabled{cursor:not-allowed;opacity:.5}
+.name{font-weight:700;font-size:15px;transition:color .3s var(--ease-soft)}
+.meta{font-size:13px;color:var(--ink-soft);margin-top:2px}
+
+/* MINI BARRAS DE PROGRESO DE DEUDA */
+.debt-progress-bar {
+  width: 100%; height: 4px; background: var(--surface3);
+  border-radius: 99px; margin-top: 6px; overflow: hidden;
+}
+.debt-progress-fill {
+  height: 100%; background: var(--brand);
+  border-radius: 99px; transition: width .4s var(--ease);
+}
+
+.amountbox{text-align:right}
+.original{font-size:12.5px;color:var(--ink-soft);font-family:var(--font-mono)}
+.remain{font-weight:700;font-family:var(--font-mono);font-variant-numeric:tabular-nums;transition:color .3s var(--ease-soft)}
+.paid{background:var(--credit-soft);animation:pulseOk .5s var(--ease)}
+@keyframes pulseOk{0%{transform:scale(1)}35%{transform:scale(1.015)}100%{transform:scale(1)}}
+.paid .remain{color:var(--credit)}
+.line-through{text-decoration:line-through;color:var(--ink-soft)}
+.row-actions{display:flex;gap:6px}
+.icon-btn{width:32px;height:32px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);cursor:pointer;display:grid;place-items:center;font-size:14px;transition:background .15s var(--ease-soft),color .15s var(--ease-soft),transform .15s var(--ease-soft)}
+.icon-btn:hover{background:var(--surface3);color:var(--ink);transform:translateY(-1px)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.del:hover{color:var(--debit);border-color:var(--debit-soft)}
+
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label{font-size:13.5px;color:var(--ink-soft);font-weight:600}
+.field input,.field select,.field textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-family:var(--font-body);font-size:14.5px;transition:border-color .15s var(--ease-soft),background .15s var(--ease-soft)}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--brand);outline-offset:1px}
+.check-field{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:500}
+.check-field input{width:18px;height:18px;accent-color:var(--brand)}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.form-error{font-size:13px;color:var(--debit);font-weight:600;margin:-6px 0 12px;display:none}
+.form-error.show{display:block;animation:shake .35s var(--ease)}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+.period{padding:18px 20px;margin-bottom:16px;}
+.period-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.period-head h3{margin:0;font-family:var(--font-display);font-size:18px;font-weight:600}
+.period-actions{display:flex;gap:6px}
+.mrows{display:grid;gap:8px;margin-top:12px}
+.mrow{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:12px;background:var(--surface);border-left:4px solid var(--line);transition:transform .15s var(--ease-soft)}
+.mrow:hover{transform:translateX(2px)}
+.mrow.in{border-left-color:var(--credit)}
+.mrow.out{border-left-color:var(--debit)}
+.mrow.outside-pay{border-left-color:var(--outside-pay);background:var(--outside-soft)}
+.mrow-arrow{font-size:16px;font-weight:800}
+.mrow.in .mrow-arrow{color:var(--credit)}
+.mrow.out .mrow-arrow{color:var(--debit)}
+.mrow.outside-pay .mrow-arrow{color:var(--outside-pay)}
+.mrow-text{flex:1;min-width:0}
+.mrow-label{font-weight:600;font-size:14.5px}
+.mrow-kind-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft)}
+.mrow.outside-pay .mrow-kind-tag{color:var(--outside-ink)}
+.mrow-link{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--brand);margin-top:4px;font-weight:600;cursor:pointer}
+.mrow.outside-pay .mrow-link{color:var(--outside-pay)}
+.mrow-link input{width:15px;height:15px;accent-color:var(--brand)}
+.mrow-amount{font-family:var(--font-mono);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mrow.in .mrow-amount{color:var(--credit)}
+.mrow.out .mrow-amount{color:var(--debit)}
+.mrow.outside-pay .mrow-amount{color:var(--outside-pay);text-decoration:line-through}
+.mrow-actions{display:flex;gap:5px}
+.period-total{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-weight:700;font-size:15px}
+.period-total strong{font-family:var(--font-mono);font-size:17px}
+.period-total strong.neg{color:var(--debit)}
+
+/* ESTILOS DE TABLA TANDA LIMPIOS Y AMPLIOS */
+.table-wrap{
+  overflow:auto;border-radius:14px;border:1px solid var(--line);max-height:70vh;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;
+  background-color:var(--surface);
+  background-image:
+    linear-gradient(to right, var(--surface) 40%, transparent),
+    linear-gradient(to left, var(--surface) 40%, transparent) 100% 0,
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 22%, transparent), transparent),
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent) 100% 0;
+  background-repeat:no-repeat;
+  background-size:36px 100%, 36px 100%, 14px 100%, 14px 100%;
+  background-attachment:local, local, scroll, scroll;
+}
+table{width:100%;min-width:1600px;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--surface3);z-index:4;font-family:var(--font-display);font-weight:600}
+tbody tr:hover td{background:color-mix(in srgb,var(--brand) 6%, transparent)}
+.stk1,.stk2,.stkT{position:sticky;background:var(--surface);z-index:2}
+.stk1{left:0;width:38px}
+.stk2{left:38px;min-width:140px;text-align:left}
+.stkT{right:0;width:110px;box-shadow:-3px 0 8px var(--shadow-line);font-weight:700;font-family:var(--font-mono)}
+thead .stk1,thead .stk2,thead .stkT{background:var(--surface3);z-index:5}
+tbody tr:hover .stk1,tbody tr:hover .stk2,tbody tr:hover .stkT{background:color-mix(in srgb,var(--brand) 9%, var(--surface))}
+
+.name-input,.amt-input{border:1px solid transparent;background:transparent;color:var(--ink);font-family:var(--font-body);font-size:13.5px;font-weight:600;border-radius:8px;padding:6px 8px;width:100%}
+.pay-input{border:1px solid transparent;background:transparent;color:var(--ink);font-family:var(--font-mono);font-size:13px;border-radius:8px;padding:6px 4px;width:64px;text-align:center;transition:background .15s var(--ease-soft),border-color .15s var(--ease-soft)}
+.amt-input{font-family:var(--font-mono);text-align:right}
+.name-input:hover,.amt-input:hover,.pay-input:hover{border-color:var(--line)}
+.name-input:focus,.amt-input:focus,.pay-input:focus{outline:none;border-color:var(--brand);background:var(--surface2)}
+.pay-input.filled{background:var(--credit-soft);color:var(--credit-ink);font-weight:700}
+.tanda-turn-cell{padding:0}
+.tanda-turn-cell .pay-input{background:var(--brand);color:var(--on-brand);font-weight:700;border:none;border-radius:6px}
+.tanda-turn-cell .pay-input:focus{background:var(--brand-strong)}
+
+.mine-row td{font-weight:700}
+.mine-row .stk2{color:var(--brand-ink)}
+[data-theme="dark"] .mine-row .stk2{color:var(--brand)}
+.total-row td{background:var(--surface2);font-weight:700;font-family:var(--font-mono)}
+.dash{color:var(--ink-soft)}
+.badge{display:inline-flex;align-items:center;padding:6px 11px;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;font-size:12.5px}
+[data-theme="dark"] .badge{color:var(--brand)}
+
+dialog{border:none;padding:0;background:transparent;max-width:520px;width:calc(100% - 20px);border-radius:var(--radius-lg);color:var(--ink)}
+dialog::backdrop{background:rgba(10,14,8,.5);backdrop-filter:blur(4px) saturate(120%)}
+dialog[open]{animation:dlgIn .32s var(--ease)}
+@keyframes dlgIn{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes dlgOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(10px) scale(.97)}}
+
+.modal-body{
+  position:relative;
+  background:linear-gradient(175deg,color-mix(in srgb,var(--surface) 97%,var(--brand) 3%),var(--surface) 40%);
+  border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--line);
+  box-shadow:var(--shadow-lg), 0 0 0 1px color-mix(in srgb,var(--brand) 8%, transparent);
+}
+.modal-body::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:4px;
+  background:linear-gradient(90deg,var(--brand),var(--terrain),var(--outside-pay),var(--brand));
+  background-size:300% 100%;
+  animation:flowBar 6s linear infinite;
+}
+@keyframes flowBar{to{background-position:300% 0}}
+
+dialog .wh{
+  padding:20px 22px 18px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 6%, transparent),transparent);
+}
+dialog .wh h2{
+  display:flex;align-items:center;gap:10px;
+}
+dialog .wh h2::before{
+  content:'';width:9px;height:9px;border-radius:50%;
+  background:var(--brand);
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--brand) 18%, transparent);
+  flex:none;
+}
+dialog .iconbtn{
+  width:34px;height:34px;padding:0;border-radius:50%;font-size:0;
+  display:grid;place-items:center;background:var(--surface2);border-color:var(--line);
+  color:var(--ink-soft);
+}
+dialog .iconbtn::before{content:'✕';font-size:14px;line-height:1}
+dialog .iconbtn:hover{background:var(--debit-soft);color:var(--debit-ink);border-color:var(--debit-soft);transform:rotate(90deg)}
+
+dialog .wb{padding:6px 22px 22px}
+
+dialog .field{position:relative}
+dialog .field label{display:flex;align-items:center;gap:6px;letter-spacing:.03em;text-transform:uppercase;font-size:12px}
+dialog .field input,dialog .field select,dialog .field textarea{
+  background:var(--surface);
+  border:1.5px solid var(--line);
+  box-shadow:inset 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+}
+dialog .field input:hover,dialog .field select:hover{border-color:color-mix(in srgb, var(--brand) 45%, var(--line))}
+dialog .field input:focus,dialog .field select:focus,dialog .field textarea:focus{
+  outline:none;border-color:var(--brand);
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent), inset 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
+}
+dialog .field select{
+  appearance:none;-webkit-appearance:none;
+  padding-right:38px;
+  cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-soft) 50%),linear-gradient(135deg,var(--ink-soft) 50%,transparent 50%);
+  background-position:calc(100% - 20px) calc(1em + 2px),calc(100% - 15px) calc(1em + 2px);
+  background-size:5px 5px,5px 5px;
+  background-repeat:no-repeat;
+}
+dialog .field select:focus{
+  background-image:linear-gradient(45deg,transparent 50%,var(--brand) 50%),linear-gradient(135deg,var(--brand) 50%,transparent 50%);
+}
+
+dialog .check-field{
+  background:var(--surface2);
+  border:1.5px solid var(--line);
+  border-radius:12px;
+  padding:12px 14px;
+  cursor:pointer;
+  transition:border-color .15s var(--ease-soft),background .15s var(--ease-soft);
+  margin-bottom:14px;
+}
+dialog .check-field:hover{border-color:color-mix(in srgb, var(--brand) 40%, var(--line))}
+dialog .check-field:has(input:checked){
+  background:var(--brand-soft);
+  border-color:var(--brand);
+  color:var(--brand-ink);
+}
+[data-theme="dark"] dialog .check-field:has(input:checked){color:var(--brand)}
+
+dialog .actions{margin-top:4px}
+dialog .actions .btn.primary{
+  flex:1;
+  min-height:46px;
+  font-size:15px;
+  background:linear-gradient(155deg,var(--brand),var(--brand-strong));
+  box-shadow:0 6px 16px color-mix(in srgb, var(--brand) 35%, transparent);
+  overflow:hidden;
+  position:relative;
+}
+dialog .actions .btn.primary::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.25) 50%,transparent 70%);
+  background-size:250% 100%;background-position:150% 0;
+  transition:background-position .6s var(--ease-soft);
+}
+dialog .actions .btn.primary:hover::after{background-position:-50% 0}
+dialog .actions .btn.primary:hover{box-shadow:0 8px 20px color-mix(in srgb, var(--brand) 45%, transparent)}
+
+@media (max-width:1050px){.cards,.split{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+  .cards,.split{grid-template-columns:1fr}
+  .item{grid-template-columns:auto 1fr;row-gap:8px}
+  .amountbox{grid-column:2;text-align:left}
+  .row-actions{grid-column:2;justify-content:flex-start}
+  .toolbar{flex-direction:column;align-items:stretch}
+  .mrow{flex-wrap:wrap}
+  .mrow-amount{margin-left:auto}
+  .hero-card{flex-direction:column;text-align:center}
+  .hero-mini{max-width:none}
+
+  .wb{padding:14px}
+  .table-wrap{border-radius:12px;max-height:64vh;margin:0 -14px;width:calc(100% + 28px);border-left:none;border-right:none}
+  table{min-width:1300px;font-size:12px}
+  th,td{padding:6px 6px}
+  .stk1{width:26px}
+  .stk2{min-width:120px}
+  .stkT{width:80px}
+  .name-input{font-size:12.5px;padding:5px 4px}
+  .pay-input{width:50px;font-size:11px;padding:5px 2px}
+  .scroll-hint{
+    display:flex;align-items:center;gap:6px;justify-content:center;
+    font-size:12px;color:var(--ink-soft);font-weight:600;
+    margin:0 0 10px;padding:7px 10px;border-radius:999px;
+    background:var(--surface2);border:1px dashed var(--line);
+  }
+  .scroll-hint svg{width:14px;height:14px;flex:none;animation:hintSlide 1.6s ease-in-out infinite}
+  @keyframes hintSlide{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+}
+@media (min-width:641px){.scroll-hint{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">$</div>
+      <div>
+        <h1>Control de pagos</h1>
+        <p class="sub">Control de pagos · Pelon </p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="save-badge" id="saveBadge">✓ Guardado</span>
+      <button class="iconbtn" id="syncCodeBtn" title="Ver o cambiar el código de sincronización">🔗 <span id="syncCodeLabel">Código</span></button>
+      <button class="iconbtn" id="resetAllBtn" title="Volver a los datos originales">↺ Restablecer</button>
+      <button class="theme-switch" data-theme-toggle><span class="switch-track"><span class="switch-thumb"></span></span><span data-theme-label>Oscuro</span></button>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="total">Total</button>
+    <button class="tab-btn" data-tab="deudas">Deudas</button>
+    <button class="tab-btn" data-tab="pagos">Pagos</button>
+    <button class="tab-btn" data-tab="tabla">Tanda</button>
+  </nav>
+
+  <section class="window active" id="tab-total">
+    <div class="wh"><h2>Total</h2><span class="helper">Resumen general</span></div>
+    <div class="wb">
+      <div class="hero-card clickable" id="heroCardGraph" title="Haz clic para ver las deudas pagadas">
+        <div class="ring-wrap" id="heroRingWrap">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+            <circle class="ring-fg" id="heroRing" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <div class="ring-label" id="heroRingLabel">0%</div>
+        </div>
+        <div class="hero-text">
+          <div class="label">Dinero Libre Disponible</div>
+          <div class="hero-value" id="kpiAvailable">$0</div>
+          <div class="hero-mini" id="kpiAvailableText">Ingresos totales menos todos tus gastos (Pagos + Deudas).</div>
+        </div>
+      </div>
+      <div class="cards">
+        <div class="card clickable" id="btnFilterDebts" style="animation-delay:.03s"><div class="label">Deudas pendientes</div><div class="value" id="kpiDebtsOnly">$0</div><div class="mini">Sin contar terreno (Haz clic para ver)</div></div>
+        <div class="card clickable" id="btnFilterTerrain" style="animation-delay:.08s"><div class="label">Terreno</div><div class="value warn" id="kpiTerrain">$0</div><div class="mini" id="kpiTerrainStatus">—</div><div class="chiprow" id="terrainChips"></div></div>
+        <div class="card" style="animation-delay:.13s"><div class="label">Sobrante Final</div><div class="value" id="kpiIncome">$0</div><div class="mini">Dinero libre quitando deudas pagadas manual</div></div>
+      </div>
+      <div class="summary" id="summaryBox"></div>
+    </div>
+  </section>
+
+  <section class="window" id="tab-deudas">
+    <div class="wh"><h2>Deudas</h2><span class="helper">Administra tus deudas</span></div>
+    <div class="wb">
+      <div class="toolbar">
+        <button class="btn primary" id="openDebtModal">+ Agregar deuda</button>
+        <div class="segmented" id="debtFilter" style="margin-left:auto;">
+          <button class="active" data-f="all">Todas</button>
+          <button data-f="paid">Pagadas</button>
+        </div>
+      </div>
+      <div id="debtListContainer" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="list" id="debtList"></div>
+        <div class="glow-card" style="padding:20px; margin-top:8px;">
+          <div style="width:100%;">
+            <div style="font-weight:700;font-size:16px;margin-bottom:10px;">📊 Balance Global de Deudas</div>
+            <div class="summary" id="debtSummary" style="margin-top:0;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="window" id="tab-pagos">
+    <div class="wh"><h2>Pagos</h2><span class="helper">Registra ingresos y descuentos</span></div>
+    <div class="wb">
+      <div class="toolbar"><button class="btn primary" id="openPeriodModal">+ Agregar periodo</button></div>
+      <div id="periodsBox"></div>
+      <div class="glow-card" style="margin-top:16px; padding:20px;">
+        <div style="width:100%;">
+          <div style="font-weight:700;font-size:16px;margin-bottom:10px;">📊 Resumen Global de Pagos</div>
+          <div class="summary" id="paymentsSummary" style="margin-top:0;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="window" id="tab-tabla">
+    <div class="wh"><h2>Tanda</h2><span class="helper">Control de turnos</span></div>
+    <div class="wb">
+      <div class="toolbar" style="margin-bottom:14px">
+        <span class="badge" id="tandaTitleBadge">Tanda 1</span>
+        <span class="helper" id="mineHelper"></span>
+        <button class="btn" id="addMemberBtn" style="margin-left:auto">+ Agregar integrante</button>
+      </div>
+      <div class="scroll-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg> Desliza la tabla para ver más fechas</div>
+      <div class="table-wrap"><table id="tandaTable"></table></div>
+    </div>
+  </section>
+</div>
+
+<!-- MODALES -->
+<dialog id="debtModal">
+  <div class="modal-body"><div class="wh"><h2 id="debtModalTitle">Nueva deuda</h2><button class="iconbtn" id="closeDebtModal">Cerrar</button></div><div class="wb">
+    <div class="field"><label>Nombre</label><input id="fDebtName" type="text" placeholder="Ejemplo: recarga, médico, etc."></div>
+    <div class="field"><label>Monto</label><input id="fDebtAmount" type="number" min="0" step="50" placeholder="0"></div>
+    <div class="field"><label>Tipo</label><select id="fDebtType">
+      <option value="debt">Deuda</option><option value="terrain">Terreno</option><option value="internet">Internet</option><option value="gasto_hormiga">Gasto hormiga</option><option value="other">Otro</option>
+    </select></div>
+    <label class="check-field"><input type="checkbox" id="fDebtPaid"> Ya está pagada</label>
+    <div class="form-error" id="debtFormError">Escribe un nombre y un monto mayor a 0.</div>
+    <div class="actions"><button class="btn primary" id="saveDebtBtn">Guardar</button></div>
+  </div></div>
+</dialog>
+
+<dialog id="periodModal">
+  <div class="modal-body"><div class="wh"><h2 id="periodModalTitle">Nuevo periodo</h2><button class="iconbtn" id="closePeriodModal">Cerrar</button></div><div class="wb">
+    <div class="field"><label>Título del periodo</label><input id="fPeriodTitle" type="text" placeholder="Ejemplo: 30 de agosto + quincena..."></div>
+    <div class="form-error" id="periodFormError">Escribe un título para el periodo.</div>
+    <div class="actions"><button class="btn primary" id="savePeriodBtn">Guardar</button></div>
+  </div></div>
+</dialog>
+
+<dialog id="movModal">
+  <div class="modal-body"><div class="wh"><h2 id="movModalTitle">Nuevo movimiento</h2><button class="iconbtn" id="closeMovModal">Cerrar</button></div><div class="wb">
+    <div class="field"><label>Descripción</label><input id="fMovLabel" type="text" placeholder="Ejemplo: Recibo de tanda"></div>
+    <div class="field"><label>Monto</label><input id="fMovAmount" type="number" min="0" step="50" placeholder="0"></div>
+    <div class="field"><label>Tipo</label><select id="fMovKind"><option value="in">Ingreso (entra dinero)</option><option value="out">Descuento (sale dinero)</option></select></div>
+    <div class="field" id="fMovLinkField"><label>Vincular a una deuda (opcional)</label><select id="fMovLink"><option value="">Ninguna</option></select></div>
+    <label class="check-field" id="fMovConfirmField" style="display:none"><input type="checkbox" id="fMovConfirmed"> Ya se realizó este pago</label>
+    <div class="form-error" id="movFormError">Escribe una descripción y un monto mayor a 0.</div>
+    <div class="actions"><button class="btn primary" id="saveMovBtn">Guardar</button></div>
+  </div></div>
+</dialog>
+
+<dialog id="syncModal">
+  <div class="modal-body"><div class="wh"><h2>Sincronizar dispositivos</h2><button class="iconbtn" id="closeSyncModal">Cerrar</button></div><div class="wb">
+    <p class="helper" style="margin:0 0 14px;line-height:1.5">Este código conecta tus dispositivos: todos los que usen el mismo código ven y editan los mismos datos, en tiempo real. Compártelo con quien más deba usar la app.</p>
+    <div class="field"><label>Código compartido</label><input id="fSyncCode" type="text" placeholder="Ejemplo: CASA-PELON-2026" style="text-transform:uppercase"></div>
+    <div class="form-error" id="syncFormError">Escribe un código de al menos 4 caracteres.</div>
+    <div class="actions">
+      <button class="btn primary" id="saveSyncBtn">Conectar con este código</button>
+    </div>
+    <p class="helper" id="syncStatus" style="margin:14px 0 0"></p>
+  </div></div>
+</dialog>
+
+<script>
+/* ======================================================================
+   DATOS INICIALES
+   ====================================================================== */
+const TANDA_DATES = ['30 ENE.','15 FEB.','28 FEB.','15 MAR.','30 MAR.','15 ABR.','30 ABR.','15 MAY.','30 MAY.','15 JUN.','30 JUN.','15 JUL.','30 JUL.','15 AGO.','30 AGO.','15 SEP.','30 SEP.','15 OCT.','30 OCT.','15 NOV.'];
+const TANDA_MEMBERS = [
+  {name:'Javier',  amount:null, turn:0},
+  {name:'Amaro',   amount:1500, turn:1},
+  {name:'Neri',    amount:1500, turn:2},
+  {name:'Oscar',   amount:1500, turn:3},
+  {name:'Rafael',  amount:1500, turn:4},
+  {name:'Lechuga', amount:1500, turn:5},
+  {name:'Lechuga', amount:1500, turn:6},
+  {name:'Amaro',   amount:1500, turn:7},
+  {name:'Sergio',  amount:1500, turn:8},
+  {name:'Sergio',  amount:1500, turn:9},
+  {name:'Hebit',   amount:1500, turn:10},
+  {name:'Javier',  amount:1500, turn:11},
+  {name:'Irving',  amount:1500, turn:12},
+  {name:'Irving',  amount:1500, turn:13},
+  {name:'Rafael',  amount:1500, turn:14},
+  {name:'Tigre',   amount:1500, turn:15},
+  {name:'Neri',    amount:1500, turn:16},
+  {name:'Oscar',   amount:1500, turn:17},
+  {name:'Santos',  amount:1500, turn:18},
+  {name:'Rafael',  amount:1500, turn:19}
+];
+
+const DEFAULTS = {
+  theme: null,
+  debts: [
+    {id:'zapatos',name:'Zapatos de mi mamá',amount:750,type:'debt',paid:false},
+    {id:'internet',name:'Internet 1 mes',amount:650,type:'internet',paid:false},
+    {id:'reloj',name:'Reparación del reloj de mamá',amount:1400,type:'debt',paid:false},
+    {id:'lavadora',name:'Lavadora y secadora',amount:16000,type:'debt',paid:false},
+    {id:'terreno-mar',name:'Terreno marzo',amount:3500,type:'terrain',paid:false},
+    {id:'terreno-abr',name:'Terreno abril',amount:3500,type:'terrain',paid:false},
+    {id:'terreno-may',name:'Terreno mayo',amount:3500,type:'terrain',paid:false},
+    {id:'terreno-jun',name:'Terreno junio',amount:3500,type:'terrain',paid:false},
+    {id:'terreno-jul',name:'Terreno julio',amount:3500,type:'terrain',paid:false},
+    {id:'ojinaga',name:'Pasajes Ojinaga ida y regreso',amount:800,type:'debt',paid:false},
+    {id:'cdmx',name:'Chihuahua a CDMX ida y vuelta',amount:6000,type:'debt',paid:false},
+    {id:'huawei',name:'Reparación del Huawei',amount:6000,type:'debt',paid:false},
+    {id:'freebuds',name:'Huawei Freebuds 5 Pro',amount:2500,type:'debt',paid:false},
+    {id:'erik',name:'Erik',amount:3000,type:'debt',paid:false},
+    {id:'pago-zuniga',name:'Pago Zúñiga',amount:100,type:'debt',paid:true},
+    {id:'pago-niko-rabi',name:'Pago Niko Rabi',amount:800,type:'debt',paid:false},
+    {id:'mercado-pago',name:'Mercado Pago',amount:740,type:'debt',paid:false},
+    {id:'casino-trabajo',name:'Casino trabajo',amount:1135,type:'debt',paid:false},
+    {id:'tenorio',name:'Tenorio',amount:200,type:'debt',paid:false},
+    {id:'prestamo-papa',name:'Préstamo papá',amount:3500,type:'debt',paid:false}
+  ],
+  periods: [
+    {id:'p1', title:'30 de julio + quincena del 1 de agosto', rows:[
+      {id:'p1r1',label:'Recibo de tanda',amount:28500,kind:'in',debtId:null,confirmed:false},
+      {id:'p1r2',label:'Pago de quincena',amount:8100,kind:'in',debtId:null,confirmed:false},
+      {id:'p1r3',label:'Pago de tanda desde la quincena',amount:3000,kind:'out',debtId:null,confirmed:false},
+      {id:'p1r4',label:'Terreno de julio desde la quincena',amount:3500,kind:'out',debtId:'terreno-jul',confirmed:true}
+    ]},
+    {id:'p2', title:'15 de agosto + quincena del 14 de agosto', rows:[
+      {id:'p2r1',label:'Recibo de tanda',amount:28500,kind:'in',debtId:null,confirmed:false},
+      {id:'p2r2',label:'Pago de quincena',amount:7800,kind:'in',debtId:null,confirmed:false},
+      {id:'p2r3',label:'Pago para acompletar tanda',amount:3000,kind:'out',debtId:null,confirmed:false}
+    ]}
+  ],
+  tanda: {
+    title:'Tanda 1',
+    dates: TANDA_DATES,
+    members: TANDA_MEMBERS
+  }
+};
+
+let state = null;
+let debtFilterMode = 'all';
+let editingDebtId = null;
+let editingPeriodId = null;
+let editingMov = null;
+
+/* ---- Sincronización entre dispositivos (Firebase) ---- */
+const SYNC_CODE_KEY = 'control_pagos_sync_code';
+const LOCAL_CACHE_KEY = 'estado_irving_v4';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCJJcLOOkx1uIdw7AMHgS3oUlTuYeSGInA",
+  authDomain: "administrador-pagos.firebaseapp.com",
+  projectId: "administrador-pagos",
+  storageBucket: "administrador-pagos.firebasestorage.app",
+  messagingSenderId: "361483595137",
+  appId: "1:361483595137:web:c5d1a7cb05c64a3eaa8c80"
+};
+const FIREBASE_CONFIGURED = !!(firebaseConfig.apiKey && !firebaseConfig.apiKey.includes('PON_AQUI'));
+
+let db = null, auth = null;
+let syncCode = null, syncDocRef = null, unsubscribeSync = null;
+let applyingRemote = false; // evita reenviar a la nube un cambio que acabamos de recibir de ella
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const money = v => new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0}).format(Number(v||0));
+const uid = p => p+'-'+Math.random().toString(36).slice(2,9);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cloneDefaults = () => JSON.parse(JSON.stringify(DEFAULTS));
+const typeLabel = t => ({debt:'Deuda',terrain:'Terreno',internet:'Internet',gasto_hormiga:'Gasto hormiga',other:'Otro'}[t]||'Deuda');
+
+const getIsPaid = (d) => d.paid === true || d.paid === 'true' || d.paid === 'on' || d.paid === 1;
+
+function setMoneyAnimated(el, value){
+  if(!el) return;
+  const prev = Number(el.dataset.raw||0);
+  el.dataset.raw = value;
+  if(reduceMotion){ el.textContent = money(value); return; }
+  const start = performance.now(), dur = 600;
+  function step(t){
+    const p = Math.min(1,(t-start)/dur);
+    const eased = 1-Math.pow(1-p,3);
+    el.textContent = money(prev + (value-prev)*eased);
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function normalizeState(parsed){
+  if(parsed && Array.isArray(parsed.debts)){
+    parsed.debts.forEach(d=>{ d.paid = getIsPaid(d); });
+  }
+  if(parsed && Array.isArray(parsed.periods)){
+    parsed.periods.forEach(p=>{
+      (p.rows||[]).forEach(r=>{ r.confirmed = getIsPaid({paid:r.confirmed}); });
+    });
+  }
+  return parsed;
+}
+function loadState(){
+  try{
+    const saved = localStorage.getItem(LOCAL_CACHE_KEY);
+    if(saved) return normalizeState(JSON.parse(saved));
+  }catch(e){}
+  return null;
+}
+function saveLocalCache(){
+  try{ localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function flashSaved(){
+  const b = document.getElementById('saveBadge');
+  if(!b) return;
+  b.classList.add('show');
+  clearTimeout(flashSaved._t);
+  flashSaved._t = setTimeout(()=>b.classList.remove('show'),1300);
+}
+function saveState(){
+  saveLocalCache();
+  if(!applyingRemote) pushStateToCloud();
+}
+function commit(){
+  try{ renderAll(); }catch(err){ console.error('Error', err); }
+  saveState();
+}
+
+function pushStateToCloud(){
+  if(!syncDocRef) return;
+  syncDocRef.set({ data: JSON.stringify(state), updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(()=>flashSaved())
+    .catch(err=>console.error('No se pudo guardar en la nube:', err));
+}
+
+function startSyncListener(){
+  if(unsubscribeSync) unsubscribeSync();
+  unsubscribeSync = syncDocRef.onSnapshot(snap=>{
+    const remote = snap.data();
+    if(!remote || !remote.data) return;
+    try{
+      const parsed = normalizeState(JSON.parse(remote.data));
+      applyingRemote = true;
+      if(!parsed.theme) parsed.theme = document.documentElement.getAttribute('data-theme');
+      state = parsed;
+      saveLocalCache();
+      renderAll();
+    }catch(err){
+      console.error('Error al leer datos de la nube:', err);
+    }finally{
+      applyingRemote = false;
+    }
+  }, err=>{
+    console.error('Error de sincronización:', err);
+    const s = document.getElementById('syncStatus');
+    if(s) s.textContent = 'Sin conexión con la nube ahora mismo; se muestra la última copia guardada en este dispositivo.';
+  });
+}
+
+function connectWithCode(code){
+  syncCode = code.trim().toUpperCase();
+  localStorage.setItem(SYNC_CODE_KEY, syncCode);
+  syncDocRef = db.collection('estados').doc(syncCode);
+  const label = document.getElementById('syncCodeLabel');
+  if(label) label.textContent = syncCode;
+  return syncDocRef.get().then(snap=>{
+    if(snap.exists && snap.data() && snap.data().data){
+      state = normalizeState(JSON.parse(snap.data().data));
+      if(!state.theme) state.theme = document.documentElement.getAttribute('data-theme');
+    } else {
+      if(!state) state = loadState() || cloneDefaults();
+      return syncDocRef.set({ data: JSON.stringify(state), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    }
+  }).then(()=>{
+    startSyncListener();
+    saveLocalCache();
+    renderAll();
+  });
+}
+
+function initFirebaseSync(){
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  db = firebase.firestore();
+  try{ db.enablePersistence({synchronizeTabs:true}).catch(()=>{}); }catch(e){}
+  return auth.signInAnonymously();
+}
+
+function findLinkForDebt(debtId){
+  for(const p of state.periods){
+    const r = p.rows.find(rr=>rr.kind==='out' && rr.debtId===debtId);
+    if(r) return {period:p,row:r};
+  }
+  return null;
+}
+
+function periodTotal(p){
+  let net = 0;
+  p.rows.forEach(r => {
+    const isFixedIncome = r.kind==='in' && (r.label.toLowerCase().includes('tanda') || r.label.toLowerCase().includes('quincena'));
+    const linkedDebt = r.debtId ? state.debts.find(d=>d.id===r.debtId) : null;
+    let outsidePaid = false;
+    if(linkedDebt && getIsPaid(linkedDebt) && !r.confirmed) outsidePaid = true;
+
+    if(r.kind==='in'){
+      if(isFixedIncome || r.confirmed) net += r.amount;
+    } else {
+      if(r.confirmed && !outsidePaid) net -= r.amount;
+    }
+  });
+  return net;
+}
+
+function computeAvailableBase(){ return state.periods.reduce((s,p)=>s+periodTotal(p),0); }
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.window').forEach(x=>x.classList.remove('active'));
+  const btn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+  if (btn) btn.classList.add('active');
+  const win = document.getElementById('tab-' + tabName);
+  if (win) win.classList.add('active');
+}
+
+function initTabs(){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>{
+    switchTab(b.dataset.tab);
+  });
+}
+
+function goToPaidDebts() {
+  switchTab('deudas');
+  document.querySelectorAll('#debtFilter button').forEach(x => x.classList.remove('active'));
+  const paidBtn = document.querySelector('#debtFilter button[data-f="paid"]');
+  if (paidBtn) paidBtn.classList.add('active');
+  debtFilterMode = 'paid';
+  renderDebts();
+}
+
+function renderDebts(){
+  const container = document.getElementById('debtListContainer');
+  const list = document.getElementById('debtList');
+  
+  let grossIncome = 0;
+  state.periods.forEach(p => { p.rows.forEach(r => { if(r.kind === 'in') grossIncome += r.amount; }); });
+
+  let items = state.debts.filter(d => {
+    const link = findLinkForDebt(d.id);
+    if (link && link.row.confirmed) return false;
+
+    if (debtFilterMode === 'paid') return getIsPaid(d);
+    return true; 
+  });
+  
+  if (debtFilterMode === 'all') {
+    items = items.slice().sort((a,b) => (getIsPaid(a) === getIsPaid(b)) ? 0 : (getIsPaid(a) ? 1 : -1));
+  }
+
+  if (items.length === 0) {
+    const emptyMsg = debtFilterMode === 'paid' 
+      ? '<div style="padding:30px 20px;text-align:center;color:var(--ink-soft);font-size:15px;background:var(--surface2);border-radius:12px;border:1px dashed var(--line);">✅ No hay deudas pagadas visibles aquí</div>'
+      : '<div style="padding:30px 20px;text-align:center;color:var(--ink-soft);font-size:15px;background:var(--surface2);border-radius:12px;border:1px dashed var(--line);">Nada por aquí</div>';
+    list.innerHTML = emptyMsg;
+  } else {
+    list.innerHTML = items.map((item, i) => {
+      const isItemPaid = getIsPaid(item);
+      const pctOfIncome = grossIncome > 0 ? Math.min(100, Math.round((item.amount / grossIncome) * 100)) : 0;
+      
+      return `<div class="item ${isItemPaid ? 'paid' : ''}" data-id="${item.id}" style="animation-delay:${Math.min(i * 0.035, .4)}s">
+        <input type="checkbox" class="debt-check" data-id="${item.id}" ${isItemPaid ? 'checked' : ''}>
+        <div>
+          <div class="name ${isItemPaid ? 'line-through' : ''}">${esc(item.name)}</div>
+          <div class="meta">${typeLabel(item.type)} · Original: ${money(item.amount)}</div>
+          ${!isItemPaid ? `<div class="debt-progress-bar" title="${pctOfIncome}% del ingreso bruto"><div class="debt-progress-fill" style="width:${pctOfIncome}%"></div></div>` : ''}
+        </div>
+        <div class="amountbox">
+          <div class="original" style="${isItemPaid ? 'display:none;' : ''}">Original: ${money(item.amount)}</div>
+          <div class="remain">${isItemPaid ? '<span style="color:var(--credit-ink)">Pagado: ' + money(item.amount) + '</span>' : money(item.amount)}</div>
+        </div>
+        <div class="row-actions">
+          <button class="icon-btn edit-debt" data-id="${item.id}" title="Editar">✎</button>
+          <button class="icon-btn del del-debt" data-id="${item.id}" title="Eliminar">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  const totalPaid = state.debts.filter(d => getIsPaid(d) && !(findLinkForDebt(d.id) && findLinkForDebt(d.id).row.confirmed)).reduce((s, d) => s + d.amount, 0);
+  const totalPending = state.debts.filter(d => !getIsPaid(d) && !(findLinkForDebt(d.id) && findLinkForDebt(d.id).row.confirmed)).reduce((s, d) => s + d.amount, 0);
+  const totalAll = totalPaid + totalPending;
+  
+  document.getElementById('debtSummary').innerHTML = `
+    <div class="summary-item clickable" id="paidSummaryRow" title="Ver solo deudas pagadas" style="${debtFilterMode === 'paid' ? 'background:var(--brand-soft);border-color:var(--brand);' : ''}">
+      <span>✅ Pagadas (${state.debts.filter(d=>getIsPaid(d) && !(findLinkForDebt(d.id) && findLinkForDebt(d.id).row.confirmed)).length})</span><strong>${money(totalPaid)}</strong>
+    </div>
+    <div class="summary-item" style="${debtFilterMode === 'all' ? 'background:var(--brand-soft);border-color:var(--brand);' : ''}">
+      <span>⏳ Pendientes (${state.debts.filter(d=>!getIsPaid(d) && !(findLinkForDebt(d.id) && findLinkForDebt(d.id).row.confirmed)).length})</span><strong>${money(totalPending)}</strong>
+    </div>
+    <div class="summary-item"><span>📊 Total manual visible</span><strong>${money(totalAll)}</strong></div>`;
+  
+  const paidRow = document.getElementById('paidSummaryRow');
+  if(paidRow){
+    paidRow.onclick = goToPaidDebts;
+  }
+
+  document.querySelectorAll('.debt-check').forEach(el => el.onchange = e => {
+    const item = state.debts.find(d => d.id === e.target.dataset.id);
+    if (item) {
+      item.paid = !!e.target.checked;
+      commit();
+    }
+  });
+
+  document.querySelectorAll('.edit-debt').forEach(el => el.onclick = () => openDebtModal(el.dataset.id));
+  document.querySelectorAll('.del-debt').forEach(el => el.onclick = () => {
+    if (confirm('¿Eliminar esta deuda?')) {
+      state.debts = state.debts.filter(d => d.id !== el.dataset.id);
+      commit();
+    }
+  });
+}
+
+function openDebtModal(id){
+  editingDebtId = id||null;
+  const modal = document.getElementById('debtModal');
+  document.getElementById('debtFormError').classList.remove('show');
+  if(id){
+    const d = state.debts.find(x=>x.id===id);
+    if(!d){ return; }
+    document.getElementById('debtModalTitle').textContent = 'Editar deuda';
+    document.getElementById('fDebtName').value = d.name;
+    document.getElementById('fDebtAmount').value = d.amount;
+    document.getElementById('fDebtType').value = d.type;
+    document.getElementById('fDebtPaid').checked = getIsPaid(d);
+    document.getElementById('fDebtPaid').disabled = false;
+  } else {
+    document.getElementById('debtModalTitle').textContent = 'Nueva deuda';
+    document.getElementById('fDebtName').value = '';
+    document.getElementById('fDebtAmount').value = '';
+    document.getElementById('fDebtType').value = 'debt';
+    document.getElementById('fDebtPaid').checked = false;
+    document.getElementById('fDebtPaid').disabled = false;
+  }
+  modal.showModal();
+}
+
+function renderPagos(){
+  const box = document.getElementById('periodsBox');
+  if(state.periods.length===0){
+    box.innerHTML = '';
+  } else {
+    box.innerHTML = state.periods.map((p,pi)=>{
+      const total = periodTotal(p);
+      const rows = p.rows.map(r=>{
+        const isFixedIncome = r.kind==='in' && (r.label.toLowerCase().includes('tanda') || r.label.toLowerCase().includes('quincena'));
+        const link = r.debtId ? state.debts.find(d=>d.id===r.debtId) : null;
+        
+        let outsidePaid = false;
+        if(link && getIsPaid(link) && !r.confirmed){
+          outsidePaid = true;
+        }
+
+        let checkboxHTML = '';
+        if(!isFixedIncome) {
+           if(link) {
+             if (outsidePaid) {
+                checkboxHTML = `<label class="mrow-link" style="color:var(--ink-soft);cursor:not-allowed;"><input type="checkbox" disabled checked style="opacity:0.5"> Pagado desde Deudas</label>`;
+             } else {
+                checkboxHTML = `<label class="mrow-link"><input type="checkbox" class="confirm-check" data-period="${p.id}" data-row="${r.id}" ${r.confirmed?'checked':''}> Descontar de aquí (Vinculado a "${esc(link.name)}")</label>`;
+             }
+           } else {
+             checkboxHTML = `<label class="mrow-link"><input type="checkbox" class="confirm-check" data-period="${p.id}" data-row="${r.id}" ${r.confirmed?'checked':''}> Considerar para total</label>`;
+           }
+        }
+
+        return `<div class="mrow ${outsidePaid ? 'outside-pay' : r.kind}">
+          <span class="mrow-arrow">${outsidePaid ? '✓' : (r.kind==='in'?'↑':'↓')}</span>
+          <div class="mrow-text">
+            <div class="mrow-label">${esc(r.label)}</div>
+            <div class="mrow-kind-tag">${outsidePaid ? 'PAGADO CON DINERO SOBRANTE' : (r.kind==='in'?'INGRESO':'DESCUENTO')}</div>
+            ${checkboxHTML}
+          </div>
+          <div class="mrow-amount">${r.kind==='in'?'+':'-'} ${money(r.amount)}</div>
+          <div class="mrow-actions">
+            <button class="icon-btn edit-mov" data-period="${p.id}" data-row="${r.id}" title="Editar">✎</button>
+            <button class="icon-btn del del-mov" data-period="${p.id}" data-row="${r.id}" title="Eliminar">✕</button>
+          </div>
+        </div>`;
+      }).join('') || '';
+      
+      return `<div class="period" data-period="${p.id}" style="animation-delay:${Math.min(pi*.06,.3)}s">
+        <div class="period-head">
+          <h3>${esc(p.title)}</h3>
+          <div class="period-actions">
+            <button class="btn ghost add-mov" data-period="${p.id}">+ Movimiento</button>
+            <button class="icon-btn edit-period" data-id="${p.id}" title="Editar periodo">✎</button>
+            <button class="icon-btn del del-period" data-id="${p.id}" title="Eliminar periodo">✕</button>
+          </div>
+        </div>
+        <div class="mrows">${rows}</div>
+        <div class="period-total"><span>Total del periodo (Solo descuentos de aquí)</span><strong class="${total<0?'neg':''}">${money(total)}</strong></div>
+      </div>`;
+    }).join('');
+  }
+
+  document.querySelectorAll('.confirm-check').forEach(el=>el.onchange=e=>{
+    const p = state.periods.find(x=>x.id===e.target.dataset.period);
+    const r = p.rows.find(x=>x.id===e.target.dataset.row);
+    r.confirmed = e.target.checked;
+    if(r.debtId){
+      const d = state.debts.find(x=>x.id===r.debtId);
+      if(d) d.paid = e.target.checked; 
+    }
+    commit();
+  });
+  document.querySelectorAll('.add-mov').forEach(el=>el.onclick=()=>openMovModal(el.dataset.period,null));
+  document.querySelectorAll('.edit-mov').forEach(el=>el.onclick=()=>openMovModal(el.dataset.period,el.dataset.row));
+  document.querySelectorAll('.del-mov').forEach(el=>el.onclick=()=>{
+    if(confirm('¿Eliminar este movimiento?')){
+      const p = state.periods.find(x=>x.id===el.dataset.period);
+      p.rows = p.rows.filter(r=>r.id!==el.dataset.row);
+      commit();
+    }
+  });
+  document.querySelectorAll('.edit-period').forEach(el=>el.onclick=()=>openPeriodModal(el.dataset.id));
+  document.querySelectorAll('.del-period').forEach(el=>el.onclick=()=>{
+    if(confirm('¿Eliminar este periodo completo?')){
+      state.periods = state.periods.filter(p=>p.id!==el.dataset.id);
+      commit();
+    }
+  });
+
+  const availableBase = computeAvailableBase();
+  let grossIncome = 0;
+  state.periods.forEach(p => { p.rows.forEach(r => { if(r.kind === 'in') grossIncome += r.amount; }); });
+
+  document.getElementById('paymentsSummary').innerHTML = `
+    <div class="summary-item"><span>Ingresos totales brutos</span><strong>${money(grossIncome)}</strong></div>
+    <div class="summary-item"><span>Dinero libre base</span><strong>${money(availableBase)}</strong></div>`;
+}
+
+function openPeriodModal(id){
+  editingPeriodId = id||null;
+  const modal = document.getElementById('periodModal');
+  document.getElementById('periodFormError').classList.remove('show');
+  if(id){
+    const p = state.periods.find(x=>x.id===id);
+    document.getElementById('periodModalTitle').textContent = 'Editar periodo';
+    document.getElementById('fPeriodTitle').value = p.title;
+  } else {
+    document.getElementById('periodModalTitle').textContent = 'Nuevo periodo';
+    document.getElementById('fPeriodTitle').value = '';
+  }
+  modal.showModal();
+}
+
+function openMovModal(periodId,rowId){
+  editingMov = {periodId, rowId};
+  const modal = document.getElementById('movModal');
+  document.getElementById('movFormError').classList.remove('show');
+  const linkSelect = document.getElementById('fMovLink');
+  linkSelect.innerHTML = '<option value="">Ninguna</option>' + state.debts.map(d=>`<option value="${d.id}">${esc(d.name)} (${money(d.amount)})</option>`).join('');
+  if(rowId){
+    const p = state.periods.find(x=>x.id===periodId);
+    const r = p ? p.rows.find(x=>x.id===rowId) : null;
+    document.getElementById('movModalTitle').textContent = 'Editar movimiento';
+    document.getElementById('fMovLabel').value = r.label;
+    document.getElementById('fMovAmount').value = r.amount;
+    document.getElementById('fMovKind').value = r.kind;
+    linkSelect.value = r.debtId||'';
+    document.getElementById('fMovConfirmed').checked = !!r.confirmed;
+  } else {
+    document.getElementById('movModalTitle').textContent = 'Nuevo movimiento';
+    document.getElementById('fMovLabel').value = '';
+    document.getElementById('fMovAmount').value = '';
+    document.getElementById('fMovKind').value = 'out';
+    linkSelect.value = '';
+    document.getElementById('fMovConfirmed').checked = true;
+  }
+  updateMovFieldVisibility();
+  modal.showModal();
+}
+
+function updateMovFieldVisibility(){
+  const linkVal = document.getElementById('fMovLink').value;
+  document.getElementById('fMovLinkField').style.display = '';
+  document.getElementById('fMovConfirmField').style.display = linkVal ? '' : 'none';
+}
+
+function updateTandaTotals() {
+  const t = state.tanda;
+  const colCount = t.dates.length;
+  const colTotals = new Array(colCount).fill(0);
+  let grandTotal = 0;
+  
+  const rows = document.querySelectorAll('#tandaTable tbody tr:not(.total-row)');
+  rows.forEach((row, idx) => {
+    if(idx >= t.members.length) return;
+    const m = t.members[idx];
+    const amount = (typeof m.amount==='number') ? m.amount : null;
+    const turn = (typeof m.turn==='number' && m.turn>=0 && m.turn<colCount) ? m.turn : null;
+    
+    const stkT = row.querySelector('.stkT');
+    if(stkT) stkT.innerHTML = amount==null ? '<span class="dash">$ -</span>' : money(amount);
+    
+    if(turn!=null && amount!=null){ 
+      colTotals[turn]+=amount; 
+      grandTotal += amount;
+    }
+  });
+
+  const totalRow = document.querySelector('.total-row');
+  if(totalRow) {
+    const tds = totalRow.querySelectorAll('td');
+    for(let i=0; i<colCount; i++){
+      tds[i+2].innerHTML = colTotals[i]>0 ? money(colTotals[i]) : '<span class="dash">$ -</span>';
+    }
+    tds[tds.length-1].innerHTML = money(grandTotal);
+  }
+}
+
+function renderTanda(){
+  const t = state.tanda;
+  document.getElementById('tandaTitleBadge').textContent = t.title;
+  const colCount = t.dates.length;
+
+  let thead = '<thead><tr><th class="stk1">No.</th><th class="stk2" style="text-align:left">Nombre</th>';
+  for(let i=0;i<colCount;i++) thead += `<th>${esc(t.dates[i]||('Fecha '+(i+1)))}</th>`;
+  thead += '<th class="stkT">Total</th></tr></thead>';
+
+  let mineCount = 0;
+  let body = '<tbody>';
+  t.members.forEach((m,idx)=>{
+    const isMine = m.name.trim().toLowerCase()==='irving';
+    if(isMine) mineCount++;
+    const turn = (typeof m.turn==='number' && m.turn>=0 && m.turn<colCount) ? m.turn : null;
+    const amount = (typeof m.amount==='number') ? m.amount : null;
+    body += `<tr class="${isMine?'mine-row':''}" style="animation-delay:${Math.min(idx*.02,.3)}s"><td class="stk1">${idx+1}</td>`;
+    body += `<td class="stk2"><input type="text" class="name-input" data-idx="${idx}" value="${esc(m.name)}"></td>`;
+    for(let i=0;i<colCount;i++){
+      if(i===turn){
+        body += `<td class="tanda-turn-cell"><input type="number" class="pay-input ${amount!=null?'filled':''}" data-idx="${idx}" value="${amount==null?'':amount}" step="50" min="0" placeholder="—"></td>`;
+      } else {
+        body += `<td></td>`;
+      }
+    }
+    body += `<td class="stkT">${amount==null?'<span class=\"dash\">$ -</span>':money(amount)}</td>`;
+    body += '</tr>';
+  });
+  body += `<tr class="total-row"><td class="stk1"></td><td class="stk2">TOTAL</td>`;
+  for(let i=0;i<colCount;i++) body += `<td><span class="dash">$ -</span></td>`;
+  body += `<td class="stkT"><span class="dash">$ -</span></td>`;
+  body += '</tr></tbody>';
+
+  document.getElementById('tandaTable').innerHTML = thead+body;
+  document.getElementById('mineHelper').textContent = mineCount ? `Tienes ${mineCount} turno(s)` : '';
+
+  document.querySelectorAll('.name-input').forEach(el=>el.onchange=e=>{
+    t.members[Number(e.target.dataset.idx)].name = e.target.value.trim()||'Sin nombre';
+    saveState();
+    updateTandaTotals();
+  });
+  document.querySelectorAll('.pay-input').forEach(el=>{
+    el.onchange = function(e){
+      const idx = Number(this.dataset.idx);
+      const raw = this.value;
+      t.members[idx].amount = raw===''? null : Number(raw);
+      if(raw!=='') this.classList.add('filled'); else this.classList.remove('filled');
+      saveState();
+      updateTandaTotals();
+    };
+    el.oninput = function(e){
+      const idx = Number(this.dataset.idx);
+      const raw = this.value;
+      t.members[idx].amount = raw===''? null : Number(raw);
+      if(raw!=='') this.classList.add('filled'); else this.classList.remove('filled');
+      updateTandaTotals();
+    };
+  });
+  
+  setTimeout(updateTandaTotals, 50);
+}
+
+document.addEventListener('click',e=>{
+  if(e.target && e.target.id==='addMemberBtn'){
+    const nextTurn = state.tanda.members.length % state.tanda.dates.length;
+    state.tanda.members.push({name:'Nuevo', amount:1500, turn: nextTurn});
+    commit();
+  }
+});
+
+function renderTotals(){
+  let grossIncome = 0;
+  let periodDiscounts = 0;
+
+  // 1. Ingresos y Descuentos en la pestaña Pagos
+  state.periods.forEach(p => { 
+    p.rows.forEach(r => { 
+      const isFixedIncome = r.kind==='in' && (r.label.toLowerCase().includes('tanda') || r.label.toLowerCase().includes('quincena'));
+      if(r.kind === 'in' && (isFixedIncome || r.confirmed)) {
+         grossIncome += r.amount;
+      }
+      const link = r.debtId ? state.debts.find(d=>d.id===r.debtId) : null;
+      const outsidePaid = (link && getIsPaid(link) && !r.confirmed);
+
+      if(r.kind === 'out' && r.confirmed && !outsidePaid) {
+         periodDiscounts += r.amount;
+      }
+    }); 
+  });
+
+  // 2. Deudas pagadas MANUALMENTE en la pestaña Deudas
+  let unlinkedPaidDebtsTotal = 0;
+  state.debts.forEach(d => {
+    const link = findLinkForDebt(d.id);
+    if (getIsPaid(d) && !(link && link.row.confirmed)) {
+      unlinkedPaidDebtsTotal += d.amount;
+    }
+  });
+
+  // 3. Gastos Totales Reales (Pagos + Deudas manuales)
+  const totalSpentAll = periodDiscounts + unlinkedPaidDebtsTotal;
+
+  // 4. Dinero Libre Disponible Real
+  const dineroLibreReal = grossIncome - totalSpentAll; 
+
+  // --- Actualización de la Gráfica y Gradientes Animados ---
+  const pctSpent = grossIncome > 0 ? Math.max(0, Math.min(100, (totalSpentAll / grossIncome) * 100)) : 0;
+  
+  const ring = document.getElementById('heroRing');
+  const circumference = 326.7;
+  if(ring){
+    if(reduceMotion){ ring.style.transition='none'; }
+    ring.style.strokeDashoffset = circumference - (circumference * pctSpent / 100);
+    if (pctSpent > 85) {
+      ring.style.stroke = 'var(--debit)';
+    } else if (pctSpent > 60) {
+      ring.style.stroke = 'var(--terrain)';
+    } else {
+      ring.style.stroke = 'var(--brand)';
+    }
+  }
+  
+  const ringLabel = document.getElementById('heroRingLabel');
+  if(ringLabel) ringLabel.textContent = Math.round(pctSpent) + '%';
+
+  // KPI de Deudas pendientes
+  const debtsPending = state.debts.filter(d=>d.type!=='terrain' && !getIsPaid(d)).reduce((s,d)=>s+d.amount,0);
+  setMoneyAnimated(document.getElementById('kpiDebtsOnly'), debtsPending);
+
+  // KPI de Terrenos
+  const terrainDebts = state.debts.filter(d=>d.type==='terrain');
+  const terrainPaid = terrainDebts.filter(d=>getIsPaid(d) && !(findLinkForDebt(d.id) && findLinkForDebt(d.id).row.confirmed));
+  const terrainPending = terrainDebts.filter(d=>!getIsPaid(d));
+  const terrainPendingAmount = terrainPending.reduce((s,d)=>s+d.amount,0);
+  setMoneyAnimated(document.getElementById('kpiTerrain'), terrainPendingAmount);
+  
+  const terrainStatus = document.getElementById('kpiTerrainStatus');
+  if(terrainStatus){
+    terrainStatus.textContent = terrainDebts.length
+      ? `${terrainPaid.length} pagados c/sobrante`
+      : 'Sin terrenos';
+  }
+
+  const terrainChips = document.getElementById('terrainChips');
+  if(terrainChips){
+    terrainChips.innerHTML = terrainDebts.filter(d => !findLinkForDebt(d.id) || !findLinkForDebt(d.id).row.confirmed).map(d=>
+      `<span class="chip ${getIsPaid(d)?'done':'pending'}">${esc(d.name.replace(/^Terreno\s*/i,''))}</span>`
+    ).join('');
+  }
+
+  setMoneyAnimated(document.getElementById('kpiIncome'), dineroLibreReal);
+  setMoneyAnimated(document.getElementById('kpiAvailable'), dineroLibreReal);
+  
+  const availableElem = document.getElementById('kpiAvailable');
+  if(availableElem) availableElem.classList.toggle('danger', dineroLibreReal < 0);
+
+  const summaryBox = document.getElementById('summaryBox');
+  if(summaryBox){
+    summaryBox.innerHTML = `
+      <div class="summary-item"><span>Ingresos totales de periodos</span><strong>${money(grossIncome)}</strong></div>
+      <div class="summary-item"><span>Descuentos cobrados en periodos</span><strong>${money(periodDiscounts)}</strong></div>
+      <div class="summary-item" style="color:var(--debit)"><span>Gastado manual (Pestaña Deudas)</span><strong>- ${money(unlinkedPaidDebtsTotal)}</strong></div>
+      <div class="summary-item" style="border-top:1px dashed var(--line); margin-top:4px;"><span>Sobrante Final Absoluto</span><strong>${money(dineroLibreReal)}</strong></div>`;
+  }
+}
+
+function renderAll(){
+  renderDebts();
+  renderPagos();
+  renderTanda();
+  renderTotals();
+}
+
+function initEvents(){
+  // Redirección al hacer clic en la tarjeta/gráfica principal
+  const heroCardGraph = document.getElementById('heroCardGraph');
+  if(heroCardGraph){
+    heroCardGraph.onclick = goToPaidDebts;
+  }
+
+  // Atajos rápidos desde los KPIs
+  const btnFilterDebts = document.getElementById('btnFilterDebts');
+  if(btnFilterDebts) {
+    btnFilterDebts.onclick = () => {
+      switchTab('deudas');
+      document.querySelectorAll('#debtFilter button').forEach(x => x.classList.remove('active'));
+      const allBtn = document.querySelector('#debtFilter button[data-f="all"]');
+      if (allBtn) allBtn.classList.add('active');
+      debtFilterMode = 'all';
+      renderDebts();
+    };
+  }
+
+  const btnFilterTerrain = document.getElementById('btnFilterTerrain');
+  if(btnFilterTerrain) {
+    btnFilterTerrain.onclick = () => {
+      switchTab('deudas');
+      document.querySelectorAll('#debtFilter button').forEach(x => x.classList.remove('active'));
+      const allBtn = document.querySelector('#debtFilter button[data-f="all"]');
+      if (allBtn) allBtn.classList.add('active');
+      debtFilterMode = 'all';
+      renderDebts();
+    };
+  }
+
+  document.querySelectorAll('#debtFilter button').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('#debtFilter button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); 
+    debtFilterMode = b.dataset.f; 
+    renderDebts();
+  });
+
+  document.getElementById('openDebtModal').onclick = ()=>openDebtModal(null);
+  document.getElementById('closeDebtModal').onclick = ()=>document.getElementById('debtModal').close();
+  document.getElementById('saveDebtBtn').onclick = ()=>{
+    try{
+      const name = document.getElementById('fDebtName').value.trim();
+      const amount = Number(document.getElementById('fDebtAmount').value||0);
+      const type = document.getElementById('fDebtType').value;
+      const paid = document.getElementById('fDebtPaid').checked;
+      if(!name || amount<=0){ document.getElementById('debtFormError').classList.add('show'); return; }
+      if(editingDebtId){
+        const d = state.debts.find(x=>x.id===editingDebtId);
+        if(d){
+          d.name=name; d.amount=amount; d.type=type;
+          d.paid = paid;
+          const link = findLinkForDebt(editingDebtId);
+          if(link) link.row.confirmed = paid;
+        }
+      } else {
+        state.debts.push({id:uid('debt'),name,amount,type,paid});
+      }
+      document.getElementById('debtModal').close();
+      commit();
+    }catch(err){
+      console.error('Error al guardar deuda', err);
+      document.getElementById('debtModal').close();
+    }
+  };
+
+  document.getElementById('openPeriodModal').onclick = ()=>openPeriodModal(null);
+  document.getElementById('closePeriodModal').onclick = ()=>document.getElementById('periodModal').close();
+  document.getElementById('savePeriodBtn').onclick = ()=>{
+    try{
+      const title = document.getElementById('fPeriodTitle').value.trim();
+      if(!title){ document.getElementById('periodFormError').classList.add('show'); return; }
+      if(editingPeriodId){
+        const p = state.periods.find(x=>x.id===editingPeriodId);
+        if(p) p.title=title;
+      } else {
+        state.periods.push({id:uid('per'),title,rows:[]});
+      }
+      document.getElementById('periodModal').close();
+      commit();
+    }catch(err){
+      console.error('Error al guardar periodo', err);
+      document.getElementById('periodModal').close();
+    }
+  };
+
+  document.getElementById('closeMovModal').onclick = ()=>document.getElementById('movModal').close();
+  document.getElementById('fMovKind').onchange = updateMovFieldVisibility;
+  document.getElementById('fMovLink').onchange = updateMovFieldVisibility;
+  document.getElementById('saveMovBtn').onclick = ()=>{
+    try{
+      const label = document.getElementById('fMovLabel').value.trim();
+      const amount = Number(document.getElementById('fMovAmount').value||0);
+      const kind = document.getElementById('fMovKind').value;
+      const debtId = document.getElementById('fMovLink').value||null;
+      const confirmed = debtId ? document.getElementById('fMovConfirmed').checked : false;
+      if(!label || amount<=0){ document.getElementById('movFormError').classList.add('show'); return; }
+      if(!editingMov || !editingMov.periodId){ document.getElementById('movModal').close(); return; }
+      const p = state.periods.find(x=>x.id===editingMov.periodId);
+      if(!p){ document.getElementById('movModal').close(); return; }
+      if(editingMov.rowId){
+        const r = p.rows.find(x=>x.id===editingMov.rowId);
+        if(r){ r.label=label; r.amount=amount; r.kind=kind; r.debtId=debtId; r.confirmed=confirmed; }
+      } else {
+        p.rows.push({id:uid('row'),label,amount,kind,debtId,confirmed});
+      }
+      document.getElementById('movModal').close();
+      commit();
+    }catch(err){
+      console.error('Error al guardar movimiento', err);
+      document.getElementById('movModal').close();
+    }
+  };
+
+  document.getElementById('resetAllBtn').onclick = ()=>{
+    if(confirm('¿Restaurar datos originales?')){
+      const theme = document.documentElement.getAttribute('data-theme');
+      state = cloneDefaults();
+      state.theme = theme;
+      commit();
+    }
+  };
+
+  document.getElementById('closeSyncModal').onclick = ()=>document.getElementById('syncModal').close();
+  document.getElementById('syncCodeBtn').onclick = ()=>{
+    document.getElementById('fSyncCode').value = syncCode || '';
+    document.getElementById('syncFormError').classList.remove('show');
+    document.getElementById('syncStatus').textContent = FIREBASE_CONFIGURED
+      ? (syncCode ? 'Conectado con el código '+syncCode+'.' : '')
+      : 'Todavía no configuraste Firebase en el código (ver instrucciones de despliegue).';
+    document.getElementById('syncModal').showModal();
+  };
+  document.getElementById('saveSyncBtn').onclick = ()=>{
+    const code = document.getElementById('fSyncCode').value.trim();
+    const statusEl = document.getElementById('syncStatus');
+    if(code.length < 4){ document.getElementById('syncFormError').classList.add('show'); return; }
+    document.getElementById('syncFormError').classList.remove('show');
+    if(!FIREBASE_CONFIGURED){
+      statusEl.textContent = 'Primero configura tu proyecto de Firebase en el código para poder sincronizar.';
+      return;
+    }
+    statusEl.textContent = 'Conectando...';
+    connectWithCode(code).then(()=>{
+      statusEl.textContent = '¡Listo! Este dispositivo ya está sincronizado.';
+      setTimeout(()=>{ try{ document.getElementById('syncModal').close(); }catch(e){} }, 700);
+    }).catch(err=>{
+      console.error(err);
+      statusEl.textContent = 'No se pudo conectar. Revisa tu internet e inténtalo de nuevo.';
+    });
+  };
+
+  document.querySelector('[data-theme-toggle]').onclick = ()=>{
+    const r = document.documentElement;
+    const next = r.getAttribute('data-theme')==='dark' ? 'light' : 'dark';
+    r.setAttribute('data-theme', next);
+    document.querySelector('[data-theme-label]').textContent = next==='dark' ? 'Claro' : 'Oscuro';
+    state.theme = next;
+    saveState();
+  };
+}
+
+(function init(){
+  state = loadState();
+  if (!state) state = cloneDefaults();
+  const theme = state.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark':'light');
+  document.documentElement.setAttribute('data-theme', theme);
+  document.querySelector('[data-theme-label]').textContent = theme==='dark' ? 'Claro' : 'Oscuro';
+  initTabs();
+  initEvents();
+  renderAll();
+
+  const syncLabel = document.getElementById('syncCodeLabel');
+  if(!FIREBASE_CONFIGURED){
+    if(syncLabel) syncLabel.textContent = 'Sin configurar';
+    return;
+  }
+
+  initFirebaseSync().then(()=>{
+    const saved = localStorage.getItem(SYNC_CODE_KEY);
+    if(saved){
+      connectWithCode(saved);
+    } else {
+      document.getElementById('syncModal').showModal();
+    }
+  }).catch(err=>{
+    console.error('No se pudo iniciar sesión con Firebase:', err);
+    if(syncLabel) syncLabel.textContent = 'Error';
+  });
+})();
+</script>
+</body>
+</html>
