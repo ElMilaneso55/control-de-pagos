@@ -1,0 +1,117 @@
+/* ==========================================================================
+   FEATURE: Pestaña Resumen (tarjeta principal, KPIs y espacio para gráficas)
+   ========================================================================== */
+
+.hero-card {
+  padding: 22px 24px;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.hero-card.clickable { cursor: pointer; }
+
+.ring-wrap { position: relative; width: 102px; height: 102px; flex: none; }
+.ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--surface3); stroke-width: 10; }
+.ring-fg {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 326.7;
+  stroke-dashoffset: 326.7;
+  transition: stroke-dashoffset .85s var(--ease), stroke .3s ease;
+}
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.hero-text { flex: 1; min-width: 220px; }
+.hero-value {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 1.25rem + 2.4vw, 2.65rem);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.hero-value.danger { color: var(--debit); }
+.hero-mini { margin-top: 5px; color: var(--ink-soft); font-size: 13.5px; max-width: 52ch; }
+.hero-pill {
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Cuadrícula de KPIs */
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.card {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 15px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  transition: transform .18s var(--ease-soft), box-shadow .18s var(--ease-soft), border-color .18s ease;
+  animation: cardIn .42s var(--ease) both;
+}
+.card.clickable { cursor: pointer; }
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: color-mix(in srgb, var(--brand) 38%, var(--line));
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.card-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.card-icon.ok { color: var(--credit); background: var(--credit-soft); border-color: transparent; }
+.card-icon.warn { color: var(--warn-ink); background: var(--warn-soft); border-color: transparent; }
+.card-icon.danger { color: var(--debit); background: var(--debit-soft); border-color: transparent; }
+
+.value {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: clamp(1.3rem, 1rem + 1.3vw, 1.85rem);
+  letter-spacing: -.015em;
+  font-variant-numeric: tabular-nums;
+}
+.value.ok { color: var(--credit); }
+.value.warn { color: var(--warn); }
+.value.danger { color: var(--debit); }
+.mini { margin-top: 4px; color: var(--ink-soft); font-size: 12.5px; }
+
+@media (max-width: 960px) { .cards { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) {
+  .cards { grid-template-columns: 1fr; }
+  .hero-card { flex-direction: column; text-align: center; }
+  .hero-mini { max-width: none; }
+}

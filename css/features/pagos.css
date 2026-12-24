@@ -1,0 +1,162 @@
+/* ==========================================================================
+   FEATURE: Pestaña Pagos (selector de año, gráfica anual, periodos y filas)
+   ========================================================================== */
+
+.year-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.year-switcher { display: flex; align-items: center; gap: 6px; }
+.year-pill {
+  font-family: var(--font-mono);
+  font-size: 16.5px;
+  font-weight: 700;
+  min-width: 58px;
+  text-align: center;
+}
+.year-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.year-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.year-chip:hover { color: var(--ink); border-color: var(--brand); }
+.year-chip.active { background: var(--brand); color: var(--on-brand); border-color: transparent; }
+
+.year-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.year-stat {
+  padding: 13px 16px;
+  border-radius: 13px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+}
+.year-stat .stat-val {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.year-stat.in .stat-val { color: var(--credit); }
+.year-stat.out .stat-val { color: var(--debit); }
+.year-stat.neg .stat-val { color: var(--debit); }
+
+/* Tarjeta de periodo (sin saltos en hover para facilitar clics) */
+.period {
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  animation: cardIn .35s var(--ease) both;
+}
+.period-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.period-title-wrap { display: flex; flex-direction: column; gap: 5px; }
+.period-head h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+.period-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.period-actions { display: flex; gap: 6px; align-items: center; }
+
+.mrows { display: grid; gap: 8px; margin-top: 13px; }
+.mrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3.5px solid var(--line);
+  transition: border-color .16s ease, background .16s ease;
+}
+.mrow.in { border-left-color: var(--credit); }
+.mrow.out { border-left-color: var(--debit); }
+.mrow.pending-row { opacity: .82; }
+.mrow.outside-pay { border-left-color: var(--outside-pay); background: var(--outside-soft); opacity: 1; }
+
+.mrow-arrow {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--surface2);
+}
+.mrow.in .mrow-arrow { color: var(--credit); background: var(--credit-soft); }
+.mrow.out .mrow-arrow { color: var(--debit); background: var(--debit-soft); }
+.mrow.outside-pay .mrow-arrow { color: var(--outside-pay); background: color-mix(in srgb, var(--outside-pay) 14%, transparent); }
+
+.mrow-text { flex: 1; min-width: 0; }
+.mrow-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.mrow-label { font-weight: 600; font-size: 14px; }
+.mrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--brand);
+  margin-top: 5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mrow-link input { width: 15px; height: 15px; accent-color: var(--brand); }
+.mrow-link input:checked { animation: popIn .25s var(--ease); }
+.mrow-link.is-locked { color: var(--outside-ink); cursor: not-allowed; }
+.mrow-link.is-locked input { opacity: .55; }
+
+.mrow-amount {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mrow.in .mrow-amount { color: var(--credit); }
+.mrow.out .mrow-amount { color: var(--debit); }
+.mrow.outside-pay .mrow-amount { color: var(--outside-pay); text-decoration: line-through; }
+.mrow-actions { display: flex; gap: 5px; }
+
+.period-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-weight: 600;
+  font-size: 14px;
+}
+.period-total strong { font-family: var(--font-mono); font-size: 16.5px; }
+.period-total strong.neg { color: var(--debit); }
+
+@media (max-width: 720px) { .year-stats { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .mrow { flex-wrap: wrap; }
+  .mrow-amount { margin-left: auto; }
+}

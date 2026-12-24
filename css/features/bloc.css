@@ -1,0 +1,247 @@
+/* ==========================================================================
+   FEATURE: Pestaña Bloc (notas, calculadora automática de suma/resta e imágenes)
+   ========================================================================== */
+
+.bloc-layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Barra lateral con lista de notas */
+.bloc-sidebar {
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bloc-search {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.bloc-note-list { display: grid; gap: 6px; max-height: 520px; overflow-y: auto; }
+.bloc-note-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--ink);
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.bloc-note-item:hover { transform: translateX(2px); border-color: var(--line); }
+.bloc-note-item.active { background: var(--brand-soft); border-color: var(--brand); }
+.bloc-note-item .bn-title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bloc-note-item .bn-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.bloc-note-item .bn-net { font-family: var(--font-mono); font-weight: 700; }
+.bloc-note-item .bn-net.pos { color: var(--credit); }
+.bloc-note-item .bn-net.neg { color: var(--debit); }
+
+/* Área principal del editor */
+.bloc-editor {
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bloc-editor-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bloc-title-input {
+  flex: 1;
+  min-width: 180px;
+  border: 1px solid transparent;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  padding: 9px 13px;
+  border-radius: 12px;
+}
+.bloc-title-input:focus { outline: none; border-color: var(--brand); }
+
+.bloc-section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.bloc-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.bloc-section-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+
+.bloc-textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  border: 1.5px solid var(--line);
+  background: var(--surface2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.bloc-textarea:focus { outline: none; border-color: var(--brand); }
+
+/* Calculadora de líneas (suma / resta automática) */
+.bloc-calc-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.bloc-calc-input {
+  width: 100%;
+  min-height: 165px;
+  resize: vertical;
+  border: 1.5px solid var(--line);
+  background: var(--surface2);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.bloc-calc-input:focus { outline: none; border-color: var(--brand); }
+.calc-quick-btns { display: flex; gap: 6px; }
+
+.calc-results {
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.calc-parsed-list {
+  display: grid;
+  gap: 5px;
+  max-height: 155px;
+  overflow-y: auto;
+}
+.calc-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.calc-line .cl-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.calc-line .cl-val { font-family: var(--font-mono); font-weight: 700; white-space: nowrap; }
+.calc-line.in .cl-val { color: var(--credit); }
+.calc-line.out .cl-val { color: var(--debit); }
+
+.calc-totals {
+  border-top: 1px dashed var(--line);
+  padding-top: 9px;
+  display: grid;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.calc-total-row { display: flex; justify-content: space-between; gap: 8px; }
+.calc-total-row strong { font-family: var(--font-mono); }
+.calc-total-row.in strong { color: var(--credit); }
+.calc-total-row.out strong { color: var(--debit); }
+.calc-total-row.net {
+  margin-top: 3px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 700;
+}
+.calc-total-row.net.neg strong { color: var(--debit); }
+.calc-total-row.net.pos strong { color: var(--credit); }
+
+/* Galería de imágenes */
+.bloc-img-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bloc-img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.bloc-img-card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface2);
+  aspect-ratio: 4 / 3;
+}
+.bloc-img-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+  transition: transform .25s ease;
+}
+.bloc-img-card:hover img { transform: scale(1.04); }
+.bloc-img-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(20, 20, 20, .72);
+  color: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+.bloc-img-del:hover { background: var(--debit); }
+
+.bloc-drop-hint {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-top: 8px;
+}
+.bloc-storage-note { font-size: 12px; color: var(--ink-soft); font-family: var(--font-mono); }
+
+@media (max-width: 960px) {
+  .bloc-layout { grid-template-columns: 1fr; }
+  .bloc-note-list { max-height: 220px; }
+}
+@media (max-width: 720px) {
+  .bloc-calc-grid { grid-template-columns: 1fr; }
+}

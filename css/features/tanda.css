@@ -1,0 +1,177 @@
+/* ==========================================================================
+   FEATURE: Pestaña Tanda (selector, progreso, vista de tarjetas y tabla)
+   ========================================================================== */
+
+.tanda-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.tanda-select {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tanda-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.tanda-stat {
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+}
+.tanda-stat .stat-val {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.tanda-stat .stat-sub { margin-top: 2px; font-size: 12px; color: var(--ink-soft); }
+
+/* Vista de tarjetas */
+.turn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+  gap: 11px;
+}
+.turn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  transition: transform .16s var(--ease-soft), box-shadow .16s ease, border-color .16s ease;
+  animation: cardIn .3s var(--ease) both;
+}
+.turn-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.turn-card.is-mine {
+  border-color: var(--brand);
+  background: linear-gradient(160deg, var(--brand-soft), var(--surface2) 70%);
+}
+.turn-card.is-paid { border-color: color-mix(in srgb, var(--credit) 42%, var(--line)); }
+
+.turn-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.turn-number {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface3);
+  color: var(--ink-soft);
+}
+.turn-card.is-mine .turn-number { background: var(--brand); color: var(--on-brand); }
+.turn-date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.turn-name {
+  font-weight: 700;
+  font-size: 15.5px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.turn-amount {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.turn-amount.is-empty { color: var(--ink-soft); font-size: .95rem; }
+
+.turn-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+}
+.turn-status-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background .15s ease, color .15s ease, transform .12s ease;
+}
+.turn-status-btn:active { transform: scale(.95); }
+.turn-status-btn.paid { background: var(--credit-soft); color: var(--credit-ink); border-color: transparent; }
+.turn-status-btn.received { background: var(--outside-soft); color: var(--outside-ink); border-color: transparent; }
+
+.turn-actions { display: flex; gap: 4px; }
+
+/* Vista de tabla */
+.tanda-table-wrap {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.tanda-clean-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tanda-clean-table th, .tanda-clean-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.tanda-clean-table thead th {
+  background: var(--surface3);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+.tanda-clean-table tbody tr:hover td { background: color-mix(in srgb, var(--brand) 5%, transparent); }
+.tanda-clean-table tbody tr.is-mine td { background: color-mix(in srgb, var(--brand) 9%, transparent); font-weight: 600; }
+.tanda-clean-table .col-num { width: 64px; font-family: var(--font-mono); }
+.tanda-clean-table .col-amt { font-family: var(--font-mono); font-weight: 700; text-align: right; }
+.tanda-clean-table .col-act { text-align: right; }
+.tanda-clean-table tfoot td {
+  background: var(--surface2);
+  font-weight: 700;
+  font-family: var(--font-mono);
+  border-bottom: none;
+}
+
+@media (max-width: 900px) { .tanda-stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .tanda-stats { grid-template-columns: 1fr; } }
