@@ -11,12 +11,36 @@ window.App = window.App || {};
 
   let activeNoteId = null;
   let searchQuery = '';
-  let saveTimer = null;
+  let localSaveTimer = null;
+  let cloudSaveTimer = null;
 
-  /** Programa un guardado con debounce para escribir sin interrupciones. */
+  /** Indica si el usuario está escribiendo actualmente dentro del editor. */
+  function isTypingInEditor() {
+    const activeEl = document.activeElement;
+    if (!activeEl) return false;
+    return (
+      activeEl.id === 'blocTitleInput' ||
+      activeEl.id === 'blocTextInput' ||
+      activeEl.id === 'blocCalcInput'
+    );
+  }
+
+  /** Guarda en local rápido y retrasa la subida a la nube para no interrumpir la escritura. */
   function scheduleSave() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { App.state.save(); }, 350);
+    clearTimeout(localSaveTimer);
+    localSaveTimer = setTimeout(function () {
+      App.storage.saveStateCache(App.state.get());
+      updateStorageIndicator();
+    }, 300);
+
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(function () {
+      if (App.sync && App.sync.isSignedIn()) {
+        App.sync.push(App.state.get());
+      } else {
+        App.utils.flashSaved('Guardado');
+      }
+    }, 1000);
   }
 
   /** Devuelve la nota activa o la primera disponible. */
@@ -179,7 +203,7 @@ window.App = window.App || {};
     list.querySelectorAll('.bloc-note-item').forEach(function (btn) {
       btn.onclick = function () {
         activeNoteId = btn.dataset.id;
-        render(App.state.get());
+        render(App.state.get(), true);
       };
     });
   }
@@ -317,10 +341,18 @@ window.App = window.App || {};
     });
   }
 
-  /** Renderiza barra lateral y editor. */
-  function render(state) {
+  /** Renderiza barra lateral y editor (evita interrumpir si el usuario está escribiendo). */
+  function render(state, forceEditor) {
     const active = getActiveNote(state);
     renderSidebar(state, active);
+
+    // Si hay foco activo en un campo del editor y la nota sigue existiendo, no recrees el DOM
+    const sameNoteVisible = !!(active && document.getElementById('blocTitleInput'));
+    if (!forceEditor && isTypingInEditor() && sameNoteVisible) {
+      updateStorageIndicator();
+      return;
+    }
+
     renderEditor(active);
   }
 

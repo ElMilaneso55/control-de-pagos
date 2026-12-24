@@ -17,6 +17,7 @@ window.App = window.App || {};
   let unsubscribe = null;
   let initialized = false;
   let startupPromptShown = false;
+  let lastLocalWriteId = null;
 
   /** Abre la ventana inicial de acceso una sola vez si no hay sesión activa. */
   function showStartupPrompt() {
@@ -75,6 +76,8 @@ window.App = window.App || {};
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
         const remote = snap.data();
         if (!remote || !remote.data) return;
+        // Ignora el eco del servidor de una escritura hecha por esta misma pestaña
+        if (remote.writeId && remote.writeId === lastLocalWriteId) return;
         try {
           const parsed = JSON.parse(remote.data);
           App.state.set(parsed, { fromRemote: true, render: true });
@@ -84,7 +87,7 @@ window.App = window.App || {};
       },
       function (err) {
         console.error('Error de sincronización:', err);
-        flashSaved('⚠ Sin conexión');
+        flashSaved('Sin conexión');
       }
     );
   }
@@ -104,17 +107,21 @@ window.App = window.App || {};
 
     const bytes = estimateBytes(state);
     if (bytes > MAX_CLOUD_BYTES) {
-      flashSaved('⚠ Muy pesado (' + formatBytes(bytes) + ')');
+      flashSaved('Muy pesado (' + formatBytes(bytes) + ')');
       return Promise.resolve(false);
     }
+
+    const writeId = App.utils.uid('w');
+    lastLocalWriteId = writeId;
 
     return userDocRef
       .set({
         data: JSON.stringify(state),
+        writeId: writeId,
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       })
       .then(function () {
-        flashSaved('✓ Sincronizado');
+        flashSaved('Sincronizado');
         return true;
       })
       .catch(function (err) {
