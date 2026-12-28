@@ -18,8 +18,8 @@ window.App = window.App || {};
   let initialized = false;
   let startupPromptShown = false;
   let lastLocalWriteId = null;
+  let pendingRemoteState = null;
 
-  /** Abre la ventana inicial de acceso una sola vez si no hay sesión activa. */
   function showStartupPrompt() {
     if (startupPromptShown || currentUser) return;
     startupPromptShown = true;
@@ -28,17 +28,14 @@ window.App = window.App || {};
     }
   }
 
-  /** Indica si hay una sesión de Google activa en este momento. */
   function isSignedIn() {
     return !!currentUser;
   }
 
-  /** Devuelve el usuario actual de Firebase Auth o null. */
   function getUser() {
     return currentUser;
   }
 
-  /** Actualiza el botón de cuenta de la barra superior y el modal si está abierto. */
   function refreshAccountUI() {
     const btn = document.getElementById('accountBtn');
     const avatar = document.getElementById('accountAvatar');
@@ -66,7 +63,35 @@ window.App = window.App || {};
     }
   }
 
-  /** Se suscribe a los cambios del documento privado del usuario en Firestore. */
+  function isUserActivelyEditing() {
+    if (App.bloc && typeof App.bloc.isEditing === 'function' && App.bloc.isEditing()) {
+      return true;
+    }
+    const el = document.activeElement;
+    if (!el) return false;
+    return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable;
+  }
+
+  function applyRemoteState(parsed, options) {
+    const opts = Object.assign({ fromRemote: true, render: true }, options || {});
+    if (opts.render && isUserActivelyEditing()) {
+      pendingRemoteState = parsed;
+      flashSaved('Cambio listo al salir');
+      return;
+    }
+    pendingRemoteState = null;
+    App.state.set(parsed, opts);
+  }
+
+  function flushPendingRemote() {
+    if (!pendingRemoteState) return false;
+    if (isUserActivelyEditing()) return false;
+    const next = pendingRemoteState;
+    pendingRemoteState = null;
+    App.state.set(next, { fromRemote: true, render: true });
+    return true;
+  }
+
   function startListener() {
     if (unsubscribe) unsubscribe();
     if (!userDocRef) return;
@@ -76,11 +101,10 @@ window.App = window.App || {};
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
         const remote = snap.data();
         if (!remote || !remote.data) return;
-        // Ignora el eco del servidor de una escritura hecha por esta misma pestaña
         if (remote.writeId && remote.writeId === lastLocalWriteId) return;
         try {
           const parsed = JSON.parse(remote.data);
-          App.state.set(parsed, { fromRemote: true, render: true });
+          applyRemoteState(parsed, { fromRemote: true, render: true });
         } catch (err) {
           console.error('Error al leer respaldo en la nube:', err);
         }
@@ -92,16 +116,15 @@ window.App = window.App || {};
     );
   }
 
-  /** Detiene el listener de Firestore y limpia la referencia de usuario. */
   function stopListener() {
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
     }
     userDocRef = null;
+    pendingRemoteState = null;
   }
 
-  /** Envía el estado actual al documento del usuario (valida límite de tamaño). */
   function push(state) {
     if (!userDocRef || !state) return Promise.resolve(false);
 
@@ -121,7 +144,9 @@ window.App = window.App || {};
         updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
       })
       .then(function () {
-        flashSaved('Sincronizado');
+        if (!isUserActivelyEditing()) {
+          flashSaved('Sincronizado');
+        }
         return true;
       })
       .catch(function (err) {
@@ -131,15 +156,23 @@ window.App = window.App || {};
       });
   }
 
-  /** Carga los datos remotos del usuario o sube los locales si es su primera vez. */
   function syncOnLogin(user) {
     userDocRef = db.collection('users').doc(user.uid).collection('app').doc('state');
 
     return userDocRef
       .get()
       .then(function (snap) {
+        const hasPendingLocal = !!(App.bloc && typeof App.bloc.hasPendingSave === 'function' && App.bloc.hasPendingSave());
         if (snap.exists && snap.data() && snap.data().data) {
-          App.state.set(JSON.parse(snap.data().data), { fromRemote: true, render: true });
+          const remoteParsed = JSON.parse(snap.data().data);
+          if (hasPendingLocal || isUserActivelyEditing()) {
+            pendingRemoteState = remoteParsed;
+            if (App.bloc && typeof App.bloc.flushSave === 'function') {
+              return App.bloc.flushSave();
+            }
+          } else {
+            applyRemoteState(remoteParsed, { fromRemote: true, render: true });
+          }
         } else {
           return push(App.state.get());
         }
@@ -149,7 +182,6 @@ window.App = window.App || {};
       });
   }
 
-  /** Abre el popup de inicio de sesión con Google y devuelve una promesa con el resultado. */
   function signInWithGoogle() {
     if (!FIREBASE_CONFIGURED) {
       return Promise.reject(new Error('Firebase no está configurado todavía.'));
@@ -162,14 +194,12 @@ window.App = window.App || {};
     return auth.signInWithPopup(provider);
   }
 
-  /** Cierra la sesión de Google y regresa a modo local (sin borrar los datos locales). */
   function signOut() {
     stopListener();
     if (!auth) return Promise.resolve();
     return auth.signOut();
   }
 
-  /** Traduce errores comunes de Firebase Auth a mensajes claros en español. */
   function friendlyAuthError(err) {
     const code = err && err.code ? err.code : '';
     if (code === 'auth/popup-closed-by-user') return 'Se cerró la ventana antes de iniciar sesión.';
@@ -181,9 +211,19 @@ window.App = window.App || {};
     return (err && err.message) || 'No se pudo iniciar sesión. Intenta de nuevo.';
   }
 
-  /** Inicializa Firebase Auth/Firestore y escucha cambios de sesión. */
   function start() {
     refreshAccountUI();
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        if (App.bloc && typeof App.bloc.flushSave === 'function') {
+          App.bloc.flushSave();
+        }
+      } else {
+        flushPendingRemote();
+      }
+    });
+
     if (!FIREBASE_CONFIGURED || IS_FILE_PROTOCOL) {
       showStartupPrompt();
       return;
@@ -226,6 +266,7 @@ window.App = window.App || {};
     signInWithGoogle,
     signOut,
     push,
+    flushPendingRemote,
     friendlyAuthError,
     refreshAccountUI,
     start

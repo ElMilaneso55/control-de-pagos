@@ -13,8 +13,9 @@ window.App = window.App || {};
   let searchQuery = '';
   let localSaveTimer = null;
   let cloudSaveTimer = null;
+  let pendingLocalSave = false;
+  let pendingCloudPush = false;
 
-  /** Indica si el usuario está escribiendo actualmente dentro del editor. */
   function isTypingInEditor() {
     const activeEl = document.activeElement;
     if (!activeEl) return false;
@@ -25,25 +26,59 @@ window.App = window.App || {};
     );
   }
 
-  /** Guarda en local rápido y retrasa la subida a la nube para no interrumpir la escritura. */
+  function hasPendingSave() {
+    return pendingLocalSave || pendingCloudPush;
+  }
+
+  function persistLocalNow() {
+    clearTimeout(localSaveTimer);
+    localSaveTimer = null;
+    pendingLocalSave = false;
+    App.storage.saveStateCache(App.state.get());
+    updateStorageIndicator();
+  }
+
+  function flushSave() {
+    persistLocalNow();
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = null;
+
+    let pushPromise = Promise.resolve(false);
+    if (pendingCloudPush) {
+      pendingCloudPush = false;
+      if (App.sync && App.sync.isSignedIn()) {
+        pushPromise = App.sync.push(App.state.get());
+      } else {
+        App.utils.flashSaved('Guardado');
+      }
+    }
+
+    if (!isTypingInEditor() && App.sync && typeof App.sync.flushPendingRemote === 'function') {
+      App.sync.flushPendingRemote();
+    }
+    return pushPromise;
+  }
+
   function scheduleSave() {
+    pendingLocalSave = true;
+    pendingCloudPush = true;
+
     clearTimeout(localSaveTimer);
     localSaveTimer = setTimeout(function () {
-      App.storage.saveStateCache(App.state.get());
-      updateStorageIndicator();
-    }, 300);
+      persistLocalNow();
+    }, 350);
 
     clearTimeout(cloudSaveTimer);
     cloudSaveTimer = setTimeout(function () {
+      pendingCloudPush = false;
       if (App.sync && App.sync.isSignedIn()) {
         App.sync.push(App.state.get());
       } else {
         App.utils.flashSaved('Guardado');
       }
-    }, 1000);
+    }, 2200);
   }
 
-  /** Devuelve la nota activa o la primera disponible. */
   function getActiveNote(state) {
     if (!state.notes.length) {
       activeNoteId = null;
@@ -57,7 +92,6 @@ window.App = window.App || {};
     return note;
   }
 
-  /** Actualiza el panel derecho de cálculo y la barra comparativa sin perder foco. */
   function updateCalcPreview(note) {
     const parsedBox = document.getElementById('blocCalcParsed');
     const totalsBox = document.getElementById('blocCalcTotals');
@@ -103,7 +137,6 @@ window.App = window.App || {};
     }
   }
 
-  /** Actualiza la etiqueta de espacio usado por los datos. */
   function updateStorageIndicator() {
     const el = document.getElementById('blocStorageInfo');
     if (!el) return;
@@ -111,7 +144,6 @@ window.App = window.App || {};
     el.textContent = formatBytes(bytes) + ' / 900 KB nube';
   }
 
-  /** Comprime y adjunta uno o varios archivos de imagen a la nota activa. */
   function addImageFiles(note, fileList) {
     const files = Array.from(fileList || []).filter(function (f) {
       return f && f.type && f.type.startsWith('image/');
@@ -138,7 +170,6 @@ window.App = window.App || {};
       });
   }
 
-  /** Crea una nota nueva y la selecciona en el editor. */
   function createNote() {
     const state = App.state.get();
     const note = {
@@ -154,7 +185,6 @@ window.App = window.App || {};
     App.state.commit();
   }
 
-  /** Elimina la nota indicada y sus adjuntos. */
   function deleteNote(noteId) {
     if (!confirm('¿Eliminar esta nota y sus imágenes?')) return;
     const state = App.state.get();
@@ -163,7 +193,6 @@ window.App = window.App || {};
     App.state.commit();
   }
 
-  /** Renderiza la barra lateral con buscador y saldo neto por nota. */
   function renderSidebar(state, active) {
     const list = document.getElementById('blocNoteList');
     if (!list) return;
@@ -202,13 +231,13 @@ window.App = window.App || {};
 
     list.querySelectorAll('.bloc-note-item').forEach(function (btn) {
       btn.onclick = function () {
+        flushSave();
         activeNoteId = btn.dataset.id;
         render(App.state.get(), true);
       };
     });
   }
 
-  /** Renderiza el editor principal con iconos vectoriales y vista previa en vivo. */
   function renderEditor(note) {
     const editor = document.getElementById('blocEditor');
     if (!editor) return;
@@ -277,7 +306,11 @@ window.App = window.App || {};
     updateCalcPreview(note);
     updateStorageIndicator();
 
-    document.getElementById('blocTitleInput').oninput = function (e) {
+    const titleInput = document.getElementById('blocTitleInput');
+    const textInput = document.getElementById('blocTextInput');
+    const calcInput = document.getElementById('blocCalcInput');
+
+    titleInput.oninput = function (e) {
       note.title = e.target.value;
       note.updatedAt = new Date().toISOString();
       const sideTitle = document.querySelector('.bloc-note-item[data-id="' + note.id + '"] .bn-title');
@@ -285,19 +318,28 @@ window.App = window.App || {};
       scheduleSave();
     };
 
-    document.getElementById('blocTextInput').oninput = function (e) {
+    textInput.oninput = function (e) {
       note.text = e.target.value;
       note.updatedAt = new Date().toISOString();
       scheduleSave();
     };
 
-    const calcInput = document.getElementById('blocCalcInput');
     calcInput.oninput = function (e) {
       note.calcText = e.target.value;
       note.updatedAt = new Date().toISOString();
       updateCalcPreview(note);
       scheduleSave();
     };
+
+    [titleInput, textInput, calcInput].forEach(function (field) {
+      field.addEventListener('blur', function () {
+        setTimeout(function () {
+          if (!isTypingInEditor()) {
+            flushSave();
+          }
+        }, 120);
+      });
+    });
 
     function insertPrefix(prefix) {
       const val = calcInput.value;
@@ -341,22 +383,18 @@ window.App = window.App || {};
     });
   }
 
-  /** Renderiza barra lateral y editor (evita interrumpir si el usuario está escribiendo). */
   function render(state, forceEditor) {
     const active = getActiveNote(state);
     renderSidebar(state, active);
 
-    // Si hay foco activo en un campo del editor y la nota sigue existiendo, no recrees el DOM
     const sameNoteVisible = !!(active && document.getElementById('blocTitleInput'));
     if (!forceEditor && isTypingInEditor() && sameNoteVisible) {
-      updateStorageIndicator();
       return;
     }
 
     renderEditor(active);
   }
 
-  /** Conecta botón de nueva nota y buscador. */
   function init() {
     document.getElementById('newNoteBtn').onclick = createNote;
     document.getElementById('blocSearch').oninput = function (e) {
@@ -365,5 +403,11 @@ window.App = window.App || {};
     };
   }
 
-  App.bloc = { render, init };
+  App.bloc = {
+    render,
+    init,
+    isEditing: isTypingInEditor,
+    hasPendingSave,
+    flushSave
+  };
 })(window.App);
